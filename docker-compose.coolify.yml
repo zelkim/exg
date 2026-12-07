@@ -1,0 +1,59 @@
+# Coolify deployment: the app plus its own SeaweedFS for images.
+# Postgres is a separate Coolify database; paste its URL into DATABASE_URL.
+#
+# You set (Coolify > Environment Variables):
+#   DATABASE_URL            required
+#   RESEND_API_KEY          required for sign-in and invite emails
+#   EMAIL_FROM              required, e.g. "Secret Santa <santa@yourdomain.com>"
+#   GOOGLE_CLIENT_ID        optional (hides the Google button when blank)
+#   GOOGLE_CLIENT_SECRET    optional
+#   SERPER_API_KEY          required for live Google Shopping search (serper.dev)
+#
+# Coolify generates everything else (the SERVICE_* variables below).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Gives the app a domain and routes it to port 3000.
+      - SERVICE_URL_APP_3000
+      - BETTER_AUTH_URL=${SERVICE_URL_APP}
+      - BETTER_AUTH_SECRET=${SERVICE_BASE64_64_AUTH}
+      - DATABASE_URL=${DATABASE_URL:?Paste the Postgres connection URL}
+      - S3_ENDPOINT=http://seaweedfs:8333
+      - S3_REGION=us-east-1
+      - S3_BUCKET=exg
+      - S3_ACCESS_KEY_ID=${SERVICE_USER_S3}
+      - S3_SECRET_ACCESS_KEY=${SERVICE_PASSWORD_64_S3}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - SERPER_API_KEY=${SERPER_API_KEY}
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+
+  # Internal only: images are served through the app at /api/images/...,
+  # so this never needs a public domain.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48
+    restart: unless-stopped
+    command: ["mini", "-dir=/data", "-s3.port=8333"]
+    environment:
+      - AWS_ACCESS_KEY_ID=${SERVICE_USER_S3}
+      - AWS_SECRET_ACCESS_KEY=${SERVICE_PASSWORD_64_S3}
+      - S3_BUCKET=exg
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  seaweedfs-data:

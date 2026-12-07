@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth tables (user / session / account / verification). Field names
+// must match what Better Auth expects; app-specific columns are added to User.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  /// Display form, e.g. "Bea.Santos". Null until onboarding is finished.
+  username      String?
+  /// Lower-cased username; makes uniqueness case-insensitive.
+  usernameKey   String?   @unique
+  avatarKey     String?
+  onboardedAt   DateTime?
+
+  sessions      Session[]
+  accounts      Account[]
+  ownedGroups   Group[]         @relation("GroupOwner")
+  memberships   Membership[]
+  invitesSent   Invitation[]    @relation("InvitedBy")
+  invitesTaken  Invitation[]    @relation("InviteAcceptedBy")
+  gives         Assignment[]    @relation("Giver")
+  receives      Assignment[]    @relation("Receiver")
+  wishlistItems WishlistItem[]
+  emailLogs     EmailLog[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ---------------------------------------------------------------------------
+// App tables
+// ---------------------------------------------------------------------------
+
+enum GroupStatus {
+  GATHERING
+  DRAWN
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+}
+
+enum WishlistSource {
+  SHOPPING
+  MANUAL
+}
+
+model Group {
+  id        String      @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User        @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  eventAt   DateTime?
+  /// Whole pesos.
+  budget    Int?
+  status    GroupStatus @default(GATHERING)
+  drawnAt   DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  memberships Membership[]
+  invitations Invitation[]
+  assignments Assignment[]
+  emailLogs   EmailLog[]
+
+  @@index([ownerId])
+  @@index([status, eventAt])
+}
+
+model Membership {
+  id           String     @id @default(cuid())
+  groupId      String
+  group        Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         MemberRole @default(MEMBER)
+  revealSeenAt DateTime?
+  joinedAt     DateTime   @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  groupId     String
+  group       Group            @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  /// Lower-cased.
+  email       String
+  token       String           @unique
+  status      InvitationStatus @default(PENDING)
+  invitedById String
+  invitedBy   User             @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  /// Who accepted it (may have a different sign-in email).
+  userId      String?
+  user        User?            @relation("InviteAcceptedBy", fields: [userId], references: [id], onDelete: SetNull)
+  lastSentAt  DateTime         @default(now())
+  respondedAt DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@unique([groupId, email])
+  @@index([email, status])
+}
+
+model Assignment {
+  id         String @id @default(cuid())
+  groupId    String
+  group      Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  giverId    String
+  giver      User   @relation("Giver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User   @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, giverId])
+  @@unique([groupId, receiverId])
+}
+
+model WishlistItem {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  url       String?
+  price     Decimal?       @db.Decimal(12, 2)
+  imageKey  String?
+  source    WishlistSource
+  merchant  String?
+  note      String?
+  /// 0-based and dense per user; lower is more wanted.
+  position  Int
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId, position])
+}
+
+/// Google Shopping results by normalised query, so repeat searches cost no
+/// Serper credits. Rows older than the service's TTL are ignored and pruned.
+model ShoppingSearchCache {
+  query     String   @id
+  results   Json
+  fetchedAt DateTime @default(now())
+
+  @@index([fetchedAt])
+}
+
+enum EmailType {
+  NAMES_DRAWN
+  EVENT_REMINDER
+}
+
+/// One row per notification actually claimed for sending; the unique key
+/// makes each (type, group, user) email go out at most once.
+model EmailLog {
+  id        String    @id @default(cuid())
+  type      EmailType
+  groupId   String
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([type, groupId, userId])
+}

@@ -1,0 +1,153 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Icon } from "@/components/icon";
+import { Illustration } from "@/components/illustration";
+import { formatShortDate, people, requestTime } from "@/components/format";
+import { DrawnGroup } from "@/components/groups/drawn-group";
+import { EditGroupButton } from "@/components/groups/edit-group-sheet";
+import { GroupMeta } from "@/components/groups/group-meta";
+import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
+import { MemberList } from "@/components/groups/member-list";
+import { PendingInviteRow } from "@/components/groups/pending-invite-row";
+import { RecipientCard } from "@/components/groups/recipient-card";
+import { AutoRefresh } from "@/components/shell/auto-refresh";
+import { PageHeader } from "@/components/shell/page-header";
+import { ButtonLink } from "@/components/ui/button";
+import { ListSection } from "@/components/ui/list";
+import { RecipientWishlist } from "@/components/wishlist/recipient-wishlist";
+import { requireOnboardedUser } from "@/features/auth/queries";
+import { MIN_MEMBERS, type DrawnGroupDTO, type GatheringGroupDTO } from "@/features/groups/contract";
+import { getGroupView } from "@/features/groups/queries";
+
+export async function generateMetadata({ params }: PageProps<"/groups/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const group = await getGroupView(id);
+  return { title: group?.name ?? "Group" };
+}
+
+export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
+  const { id } = await params;
+  const [me, group] = await Promise.all([requireOnboardedUser(`/groups/${id}`), getGroupView(id)]);
+  if (!group) notFound();
+  const now = requestTime();
+  return group.status === "GATHERING" ? (
+    <Gathering group={group} now={now} myEmail={me.email} />
+  ) : (
+    <Drawn group={group} now={now} />
+  );
+}
+
+function Header({ group, now, eyebrow }: { group: GatheringGroupDTO | DrawnGroupDTO; now: number; eyebrow: string }) {
+  return (
+    <PageHeader
+      title={group.name}
+      eyebrow={eyebrow}
+      back={{ href: "/", label: "Groups" }}
+      action={group.isOwner ? <EditGroupButton group={group} /> : null}
+    >
+      <div className="mt-3">
+        <GroupMeta eventAt={group.eventAt} budget={group.budget} now={now} />
+      </div>
+    </PageHeader>
+  );
+}
+
+function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: number; myEmail: string }) {
+  const waiting = group.pending.length;
+  const needed = Math.max(0, MIN_MEMBERS - group.members.length - waiting);
+  const total = group.members.length + waiting;
+
+  const names = group.pending.map((p) => p.person?.username ?? p.email);
+  const waitingOn =
+    names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <AutoRefresh />
+      <Header group={group} now={now} eyebrow={group.isOwner ? "You organize this group" : "Gathering"} />
+
+      <section aria-labelledby="status-heading" className="flex flex-col items-center gap-3 text-center">
+        <Illustration
+          name="waiting"
+          preserveAspectRatio="xMidYMid slice"
+          className="aspect-[440/200] w-full max-w-[440px] text-ink-3"
+        />
+        <h2 id="status-heading" className="font-display text-title text-ink" aria-live="polite">
+          {waiting > 0 ? `Waiting on ${waitingOn}` : needed > 0 ? `Invite ${people(needed)} more` : "Drawing names…"}
+        </h2>
+        <p className="max-w-[36ch] text-body text-ink-2">
+          {waiting > 0
+            ? `${group.members.length} of ${total} are in. Names are drawn automatically the moment everyone has answered.`
+            : needed > 0
+              ? `A draw needs at least ${MIN_MEMBERS} people. Names are drawn as soon as everyone invited has joined.`
+              : "Everyone is in. This page updates on its own."}
+        </p>
+      </section>
+
+      {group.myWishlistCount === 0 ? (
+        <section className="flex flex-col gap-3 rounded-card bg-accent-tint p-4">
+          <div className="flex gap-3">
+            <Icon name="gift" className="mt-0.5 size-6 shrink-0 text-accent" />
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-headline text-ink">Set up your wishlist</h2>
+              <p className="text-subhead text-ink-2">Whoever draws you will see it. It takes a minute and saves them guessing.</p>
+            </div>
+          </div>
+          <ButtonLink href="/wishlist" className="w-full">
+            Add to your wishlist
+          </ButtonLink>
+        </section>
+      ) : (
+        <ButtonLink href="/wishlist" variant="secondary" icon="tab-wishlist">
+          Your wishlist has {group.myWishlistCount} {group.myWishlistCount === 1 ? "item" : "items"}
+        </ButtonLink>
+      )}
+
+      {waiting > 0 ? (
+        <ListSection
+          title={`Waiting on · ${waiting}`}
+          id="pending-heading"
+          footer={group.isOwner ? "Resend an invite if it got lost, or revoke it if they can’t join." : null}
+        >
+          {group.pending.map((invite) => (
+            <PendingInviteRow key={invite.id} invite={invite} canManage={group.isOwner} now={now} />
+          ))}
+        </ListSection>
+      ) : null}
+
+      <MemberList members={group.members} />
+
+      {group.isOwner ? <InviteMoreButton groupId={group.id} myEmail={myEmail} /> : null}
+    </div>
+  );
+}
+
+function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
+  const wishlist = <RecipientWishlist name={group.recipient.username} items={group.recipientWishlist} />;
+  return (
+    <DrawnGroup
+      groupId={group.id}
+      groupName={group.name}
+      recipient={group.recipient}
+      revealSeen={group.revealSeen}
+      wishlist={wishlist}
+    >
+      <div className="flex flex-col gap-8">
+        <Header group={group} now={now} eyebrow={`Names drawn ${formatShortDate(group.drawnAt)}`} />
+        <RecipientCard recipient={group.recipient} />
+        <section aria-labelledby="wishlist-heading" className="flex flex-col gap-2">
+          <div className="flex items-end justify-between gap-3 px-1">
+            <h2 id="wishlist-heading" className="text-footnote font-semibold tracking-wide text-ink-2 uppercase">
+              {group.recipient.username}’s wishlist
+            </h2>
+            {group.recipientWishlist.length > 1 ? (
+              <span className="text-footnote text-ink-2">Most wanted first</span>
+            ) : null}
+          </div>
+          {wishlist}
+        </section>
+        <MemberList members={group.members} title="In this group" showJoined={false} />
+      </div>
+    </DrawnGroup>
+  );
+}

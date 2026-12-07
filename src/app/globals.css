@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/* Design tokens. Documented in docs/design/tokens.md; names are stable (the illustrations use them). */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f2f2ee;
+  --surface: #ffffff;
+  --fill: #e8e9e3;
+  --separator: #d6d9d2;
+  --ink: #171c19;
+  --ink-2: #565e59;
+  --ink-3: #606762;
+  --accent: #1e5a43;
+  --on-accent: #ffffff;
+  --accent-tint: #e3eee8;
+  --berry: #9c1d45;
+  --on-berry: #ffffff;
+  --danger: #b3261e;
+  --foil: #7a5a12;
+  --kraft: #e4d0ae;
+  --kraft-ink: #2e2418;
+  --focus: #1660d0;
+  --scrim: rgb(10 14 12 / 0.38);
+
+  --ill-line: #2b3330;
+  --ill-wrap: #2e6b52;
+  --ill-wrap-2: #245742;
+  --ill-ribbon: #b3284f;
+  --ill-ribbon-2: #8a1c3c;
+  --ill-paper: #fbfaf6;
+  --ill-kraft: #e4d0ae;
+  --ill-foil: #c49a3a;
+  --ill-shadow: rgb(23 28 25 / 0.12);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-sheet: 0 -8px 40px rgb(0 0 0 / 0.18);
+
+  --tabbar-height: 56px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0e0c;
+    --surface: #171b19;
+    --fill: #232926;
+    --separator: #2e3531;
+    --ink: #f1f3ef;
+    --ink-2: #a4aca7;
+    --ink-3: #8e9691;
+    --accent: #86d1ac;
+    --on-accent: #08261a;
+    --accent-tint: #1c2e26;
+    --berry: #f390ae;
+    --on-berry: #3a0716;
+    --danger: #ff8c82;
+    --foil: #d8b45c;
+    --kraft: #4a3c2c;
+    --kraft-ink: #f4ead8;
+    --focus: #78aeff;
+    --scrim: rgb(0 0 0 / 0.6);
+
+    --ill-line: #c9d1cc;
+    --ill-wrap: #2f6b53;
+    --ill-wrap-2: #25563f;
+    --ill-ribbon: #d45277;
+    --ill-ribbon-2: #a83a5b;
+    --ill-paper: #e9e6de;
+    --ill-kraft: #4a3c2c;
+    --ill-foil: #d8b45c;
+    --ill-shadow: rgb(0 0 0 / 0.45);
+
+    --shadow-card: none;
+    --shadow-sheet: 0 -8px 40px rgb(0 0 0 / 0.5);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-separator: var(--separator);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-berry: var(--berry);
+  --color-on-berry: var(--on-berry);
+  --color-danger: var(--danger);
+  --color-foil: var(--foil);
+  --color-kraft: var(--kraft);
+  --color-kraft-ink: var(--kraft-ink);
+  --color-focus: var(--focus);
+  --color-scrim: var(--scrim);
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
+  --font-display: var(--font-young-serif), ui-serif, Georgia, serif;
+
+  --text-reveal: 2.75rem;
+  --text-reveal--line-height: 1.05;
+  --text-display: 2.125rem;
+  --text-display--line-height: 1.1;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.3;
+  --text-headline--font-weight: 600;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.45;
+  --text-callout: 1rem;
+  --text-callout--line-height: 1.4;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.4;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.35;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.3;
+  --text-caption--font-weight: 500;
+
+}
+
+@theme {
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-sheet: 24px;
+  --radius-tag: 10px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+}
+
+@utility pressable {
+  transition:
+    transform 120ms ease-out,
+    opacity 120ms ease-out,
+    background-color 120ms ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+      opacity: 0.8;
+    }
+  }
+}
+
+@utility skeleton {
+  background: var(--fill);
+  border-radius: 8px;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

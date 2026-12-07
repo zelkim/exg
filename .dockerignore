@@ -1,0 +1,12 @@
+.git
+.claude
+.next
+node_modules
+.env
+.env.*
+!.env.example
+docs
+coverage
+*.md
+docker-compose*.yml
+src/generated
