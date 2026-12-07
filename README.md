@@ -45,7 +45,7 @@ Other commands:
 
 ## Deploy on Coolify
 
-1. Create a Postgres database in Coolify and copy its connection URL.
+1. Create a Postgres database in Coolify and copy its connection URL. To use the internal URL, the app must share the database's network: after step 2, turn on **Advanced > Connect to Predefined Network**. Otherwise make the database public and use its public URL.
 2. Add a new resource from this repository with the **Docker Compose** build pack and set the compose file to `docker-compose.coolify.yml`.
 3. Set the environment variables: `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `SERPER_API_KEY`, and optionally `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 4. Assign a domain to the `app` service and deploy.
