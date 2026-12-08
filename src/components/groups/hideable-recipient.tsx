@@ -1,8 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
-import { GiftTag, NameOnTag } from "@/components/gift-tag";
+import { GiftTagBack, GiftTagFront, NameOnTag } from "@/components/gift-tag";
 import { HIDE_RECIPIENT_COOKIE } from "@/components/groups/hide-recipient-cookie";
 import { Icon } from "@/components/icon";
 import { spring } from "@/components/motion";
@@ -33,6 +33,7 @@ export function HideableRecipient({
   wishlist: ReactNode;
 }) {
   const [hidden, setHidden] = useState(initialHidden);
+  const reduce = useReducedMotion();
 
   function toggle() {
     setHidden((was) => {
@@ -60,42 +61,36 @@ export function HideableRecipient({
         </div>
 
         <div className="relative w-full max-w-[340px] [perspective:1200px]">
-          <AnimatePresence initial={false} mode="wait">
-            {hidden ? (
-              <motion.button
-                key="hidden"
-                type="button"
-                onClick={toggle}
-                aria-label="Show who you’re giving to"
-                initial={{ rotateY: -90, opacity: 0 }}
-                animate={{ rotateY: 0, opacity: 1 }}
-                exit={{ rotateY: 90, opacity: 0 }}
-                transition={spring.snappy}
-                className="pressable block w-full rounded-tag"
-              >
-                <GiftTag className="w-full">
-                  <span className="flex flex-col gap-1 text-left">
-                    <span className="font-display text-title text-kraft-ink">Hidden</span>
-                    <span className="text-subhead text-kraft-ink/80">Tap to show who you drew</span>
-                  </span>
-                </GiftTag>
-              </motion.button>
-            ) : (
-              <motion.div
-                key="shown"
-                initial={{ rotateY: 90, opacity: 0 }}
-                animate={{ rotateY: 0, opacity: 1 }}
-                exit={{ rotateY: -90, opacity: 0 }}
-                transition={spring.snappy}
-                className="relative"
-              >
-                <GiftTag className="w-full">
-                  <NameOnTag name={recipient.username} />
-                </GiftTag>
-                <Avatar person={recipient} size="lg" className="absolute -right-1 -bottom-3 ring-4 ring-bg" />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {/* One tag, two faces. Hide and Show turn it over. */}
+          <motion.div
+            initial={false}
+            animate={{ rotateY: hidden ? 180 : 0 }}
+            transition={reduce ? { duration: 0 } : spring.reveal}
+            className="relative [transform-style:preserve-3d]"
+          >
+            <div className="relative [backface-visibility:hidden]" aria-hidden={hidden} inert={hidden}>
+              <GiftTagFront className="w-full">
+                <NameOnTag name={recipient.username} />
+                <span className="mt-2 w-full border-t border-dashed border-kraft-ink/30 pt-1.5 text-footnote text-kraft-ink/80">
+                  From your Secret Santa
+                </span>
+              </GiftTagFront>
+              <Avatar person={recipient} size="lg" className="absolute -right-1 -bottom-3 ring-4 ring-bg" />
+            </div>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-hidden={!hidden}
+              inert={!hidden}
+              aria-label="Show who you’re giving to"
+              className="pressable absolute inset-0 block w-full rounded-tag [backface-visibility:hidden] [transform:rotateY(180deg)]"
+            >
+              <GiftTagBack className="w-full">
+                <span className="font-display text-title leading-tight">No peeking</span>
+                <span className="text-footnote opacity-85">Tap to see who you drew</span>
+              </GiftTagBack>
+            </button>
+          </motion.div>
         </div>
         <p className="mt-2 text-center text-subhead text-ink-2" aria-live="polite">
           {hidden

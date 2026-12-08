@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Illustration } from "@/components/illustration";
-import { giftTagLayout } from "@/illustrations";
+import { giftTagFacesLayout, giftTagLayout } from "@/illustrations";
 
 const { text } = giftTagLayout;
 
@@ -41,5 +41,57 @@ export function NameOnTag({ name, className = "" }: { name: string; className?: 
         {name}
       </span>
     </>
+  );
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+function TextBox({ box, className = "", children }: { box: Box; className?: string; children: ReactNode }) {
+  return (
+    <div
+      className={`@container absolute flex flex-col justify-center ${className}`}
+      style={{
+        left: `${box.x * 100}%`,
+        top: `${box.y * 100}%`,
+        width: `${box.width * 100}%`,
+        height: `${box.height * 100}%`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The dressed front of the big tag: stitched panel, holly, foil stars, with
+ * live text in the panel. Same 3:2 shape as GiftTag.
+ */
+export function GiftTagFront({ children, className = "" }: { children?: ReactNode; className?: string }) {
+  return (
+    <div className={`relative aspect-[3/2] text-kraft-ink ${className}`}>
+      <Illustration name="gift-tag-front" className="absolute inset-0 size-full" />
+      {children ? (
+        <TextBox box={giftTagFacesLayout.front} className="items-start">
+          {children}
+        </TextBox>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The back of the tag, turned over (hole on the right) and printed like
+ * wrapping paper, with a wax seal and live text on a plain band under it.
+ */
+export function GiftTagBack({ children, className = "" }: { children?: ReactNode; className?: string }) {
+  return (
+    <div className={`relative aspect-[3/2] text-[var(--ill-paper)] ${className}`}>
+      <Illustration name="gift-tag-back" className="absolute inset-0 size-full" />
+      {children ? (
+        <TextBox box={giftTagFacesLayout.back} className="items-center text-center">
+          {children}
+        </TextBox>
+      ) : null}
+    </div>
   );
 }

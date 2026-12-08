@@ -2,7 +2,7 @@
 
 import { useAnimate, useReducedMotion, type AnimationPlaybackControls, type AnimationSequence } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GiftTag, NameOnTag } from "@/components/gift-tag";
+import { GiftTagBack, GiftTagFront, NameOnTag } from "@/components/gift-tag";
 import { GroupIcon } from "@/components/groups/group-icon";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -195,10 +195,10 @@ export function Reveal({
           <Illustration name="reveal-gift" className="reveal-gift absolute inset-0 size-full opacity-0" />
           <div className="reveal-tag absolute inset-x-[6%] top-[22%] opacity-0 [perspective:1200px]">
             <div className="reveal-tag-inner relative [transform-style:preserve-3d]">
-              <GiftTag className="w-full [backface-visibility:hidden]">
+              <GiftTagFront className="w-full [backface-visibility:hidden]">
                 <NameOnTag name={recipient.username} className="reveal-name opacity-0" />
-              </GiftTag>
-              <GiftTag className="absolute inset-0 w-full [backface-visibility:hidden] [transform:rotateY(180deg)]" />
+              </GiftTagFront>
+              <GiftTagBack className="absolute inset-0 w-full [backface-visibility:hidden] [transform:rotateY(180deg)]" />
             </div>
           </div>
         </div>
