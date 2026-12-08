@@ -16,6 +16,8 @@ export type InvitationViewDTO = {
   group: {
     id: string;
     name: string;
+    /** Slug of the group's icon; the default when none was picked. */
+    icon: string;
     status: GroupStatus;
     eventAt: IsoDateTime | null;
     budget: Pesos | null;

@@ -3,6 +3,7 @@ import { addInvitations, sendInvitationEmails } from "@/features/invitations/ser
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import { toWishlistItemDTO } from "@/features/wishlist/service";
 import { db } from "@/lib/db";
+import { groupIconEntry } from "@/illustrations/groups/manifest";
 import { personSelect, toPerson } from "@/lib/people";
 import { validationFailure } from "@/lib/validation";
 import type {
@@ -21,7 +22,7 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 export async function createGroup(userId: string, input: CreateGroupInput): Promise<ActionResult<{ groupId: string }>> {
   const parsed = createGroupSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
-  const { name, eventAt, budget, inviteEmails } = parsed.data;
+  const { name, icon, eventAt, budget, inviteEmails } = parsed.data;
 
   // createGroup has nowhere to report skipped addresses, so a typo fails the form instead.
   const invalid = inviteEmails.find((email) => !emailSchema.safeParse(email).success);
@@ -37,6 +38,7 @@ export async function createGroup(userId: string, input: CreateGroupInput): Prom
     const group = await tx.group.create({
       data: {
         name,
+        icon: icon ?? null,
         eventAt: eventAt ?? null,
         budget: budget ?? null,
         ownerId: userId,
@@ -65,14 +67,14 @@ async function ownedGroup(userId: string, groupId: string) {
   return null;
 }
 
-/** Organizer only. Name, date and budget stay editable after the draw. */
+/** Organizer only. Name, icon, date and budget stay editable after the draw. */
 export async function updateGroup(userId: string, input: UpdateGroupInput): Promise<ActionResult> {
   const parsed = updateGroupSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
-  const { groupId, name, eventAt, budget } = parsed.data;
+  const { groupId, name, icon, eventAt, budget } = parsed.data;
   const refused = await ownedGroup(userId, groupId);
   if (refused) return refused;
-  await db.group.update({ where: { id: groupId }, data: { name, eventAt, budget } });
+  await db.group.update({ where: { id: groupId }, data: { name, icon, eventAt, budget } });
   return okVoid();
 }
 
@@ -125,6 +127,7 @@ export async function getHome(userId: string): Promise<HomeDTO> {
   const groups: GroupSummaryDTO[] = memberships.map(({ group, revealSeenAt }) => ({
     id: group.id,
     name: group.name,
+    icon: groupIconEntry(group.icon).slug,
     status: group.status,
     eventAt: iso(group.eventAt),
     budget: group.budget,
@@ -148,6 +151,7 @@ export async function getHome(userId: string): Promise<HomeDTO> {
     token: i.token,
     groupId: i.groupId,
     groupName: i.group.name,
+    groupIcon: groupIconEntry(i.group.icon).slug,
     invitedBy: toPerson(i.invitedBy),
     memberCount: i.group._count.memberships,
     eventAt: iso(i.group.eventAt),
@@ -179,6 +183,7 @@ export async function getGroupView(userId: string, groupId: string): Promise<Gro
   const base = {
     id: group.id,
     name: group.name,
+    icon: groupIconEntry(group.icon).slug,
     eventAt: iso(group.eventAt),
     budget: group.budget,
     isOwner: group.ownerId === userId,

@@ -4,16 +4,23 @@ import { Icon } from "@/components/icon";
 
 /**
  * Screen header: an optional back link, a large serif title (the screen's h1),
- * an optional trailing action, and an optional line of context under the title.
+ * an optional trailing action, an optional picture before the title, and an
+ * optional line of context under the title.
  */
 export function PageHeader({
   title,
   back,
   action,
   eyebrow,
+  leading,
+  align = "start",
   children,
 }: {
   title: string;
+  /** Shown above the title, e.g. a group's icon. */
+  leading?: ReactNode;
+  /** "center" centres the picture, eyebrow, title and children under the back row. */
+  align?: "start" | "center";
   back?: { href: string; label: string };
   action?: ReactNode;
   eyebrow?: ReactNode;
@@ -35,9 +42,12 @@ export function PageHeader({
         )}
         {action ? <div className="-mr-2 flex items-center gap-1">{action}</div> : null}
       </div>
-      {eyebrow ? <p className="text-subhead text-ink-2">{eyebrow}</p> : null}
-      <h1 className="font-display text-display break-words text-ink">{title}</h1>
-      {children}
+      <div className={`flex flex-col gap-1 ${align === "center" ? "items-center text-center" : ""}`}>
+        {leading ? <div className="mb-3">{leading}</div> : null}
+        {eyebrow ? <p className="text-subhead text-ink-2">{eyebrow}</p> : null}
+        <h1 className="font-display text-display break-words text-ink [text-wrap:balance]">{title}</h1>
+        {children}
+      </div>
     </header>
   );
 }

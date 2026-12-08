@@ -4,20 +4,22 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isoToManilaInputs } from "@/components/format";
 import { GroupFields, parseGroupFields, type GroupFieldValues } from "@/components/groups/group-fields";
+import { GroupIconSheet } from "@/components/groups/group-icon-picker";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { ConfirmSheet, Sheet } from "@/components/ui/sheet";
 import { deleteGroup, updateGroup } from "@/features/groups/actions";
 import type { IsoDateTime, Pesos } from "@/features/shared/types";
 
-/** Organizer only: edit name, date and budget, or delete the group (with confirmation). */
+/** Organizer only: edit icon, name, date and budget, or delete the group (with confirmation). */
 export function EditGroupButton({
   group,
 }: {
-  group: { id: string; name: string; eventAt: IsoDateTime | null; budget: Pesos | null };
+  group: { id: string; name: string; icon: string; eventAt: IsoDateTime | null; budget: Pesos | null };
 }) {
   const router = useRouter();
   const initial = (): GroupFieldValues => ({
+    icon: group.icon,
     name: group.name,
     ...(group.eventAt ? isoToManilaInputs(group.eventAt) : { date: "", time: "" }),
     budget: group.budget != null ? String(group.budget) : "",
@@ -28,6 +30,8 @@ export function EditGroupButton({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The edit sheet hands over to the icon picker and comes back, as it does for the delete confirmation.
+  const [picking, setPicking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -35,6 +39,7 @@ export function EditGroupButton({
     setValues(initial());
     setError(null);
     setFieldErrors({});
+    setPicking(false);
     setOpen(true);
   }
 
@@ -75,7 +80,7 @@ export function EditGroupButton({
         Edit
       </Button>
       <Sheet
-        open={open && !confirmDelete}
+        open={open && !confirmDelete && !picking}
         onClose={() => setOpen(false)}
         title="Edit group"
         action={
@@ -92,7 +97,7 @@ export function EditGroupButton({
           }}
           noValidate
         >
-          <GroupFields values={values} onChange={setValues} errors={fieldErrors} />
+          <GroupFields values={values} onChange={setValues} onPickIcon={() => setPicking(true)} errors={fieldErrors} />
           <InlineMessage>{error}</InlineMessage>
           <button type="submit" hidden />
           <div className="mt-4 border-t border-separator pt-5">
@@ -102,6 +107,12 @@ export function EditGroupButton({
           </div>
         </form>
       </Sheet>
+      <GroupIconSheet
+        open={open && picking}
+        onClose={() => setPicking(false)}
+        value={values.icon}
+        onPick={(icon) => setValues((v) => ({ ...v, icon }))}
+      />
       <ConfirmSheet
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}

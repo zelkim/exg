@@ -4,6 +4,7 @@ import { lockGroup, maybeDraw } from "@/features/draw/service";
 import { emailSchema } from "@/features/groups/schema";
 import { sendNamesDrawnEmails } from "@/features/notifications/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
+import { groupIconEntry } from "@/illustrations/groups/manifest";
 import { db, type Tx } from "@/lib/db";
 import { afterResponse } from "@/lib/after-response";
 import { sendEmail } from "@/lib/email";
@@ -286,6 +287,7 @@ export async function getInvitationByToken(token: string, viewerId: string | nul
     group: {
       id: group.id,
       name: group.name,
+      icon: groupIconEntry(group.icon).slug,
       status: group.status,
       eventAt: group.eventAt?.toISOString() ?? null,
       budget: group.budget,

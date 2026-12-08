@@ -102,6 +102,7 @@ async function seedGroups(u: Record<Username, string>) {
     data: {
       id: "demo-gathering",
       name: "Barkada Christmas",
+      icon: "barkada",
       ownerId: u.sean,
       eventAt: days(20),
       budget: 1000,
@@ -121,6 +122,7 @@ async function seedGroups(u: Record<Username, string>) {
     data: {
       id: "demo-reveal",
       name: "Office Kris Kringle",
+      icon: "customer-support",
       ownerId: u["bea.santos"],
       eventAt: days(10),
       budget: 500,
@@ -137,6 +139,7 @@ async function seedGroups(u: Record<Username, string>) {
     data: {
       id: "demo-drawn",
       name: "Family Exchange",
+      icon: "family-and-relatives",
       ownerId: u.migo,
       eventAt: days(30),
       budget: 1500,
@@ -157,6 +160,7 @@ async function seedGroups(u: Record<Username, string>) {
     data: {
       id: "demo-invite",
       name: "Badminton Club",
+      icon: "sports-and-hobby-clubs",
       ownerId: u.trish_r,
       eventAt: days(14),
       budget: 800,

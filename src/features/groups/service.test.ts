@@ -4,6 +4,7 @@ import { testOutbox } from "@/lib/email";
 import { createUser, createUsers } from "@/test/factories";
 import { resetDatabase } from "@/test/db";
 import { acceptInvitation } from "@/features/invitations/service";
+import { DEFAULT_GROUP_ICON } from "@/illustrations/groups/manifest";
 import { createGroup, deleteGroup, getGroupView, getHome, markRevealSeen, updateGroup } from "./service";
 
 beforeEach(resetDatabase);
@@ -77,6 +78,55 @@ describe("createGroup", () => {
     const result = await createGroup(owner.id, { name: "Solo", inviteEmails: ["ME@example.com"] });
     expect(result.ok).toBe(true);
     expect(await db.invitation.count()).toBe(0);
+  });
+});
+
+describe("group icons", () => {
+  it("stores a picked icon, shows the default when none is picked, and rejects unknown icons", async () => {
+    const owner = await createUser();
+    const picked = await createGroup(owner.id, { name: "Sales", icon: "sales", inviteEmails: [] });
+    const plain = await createGroup(owner.id, { name: "Plain", inviteEmails: [] });
+    if (!picked.ok || !plain.ok) throw new Error();
+    expect((await getGroupView(owner.id, picked.data.groupId))?.icon).toBe("sales");
+    expect((await getGroupView(owner.id, plain.data.groupId))?.icon).toBe(DEFAULT_GROUP_ICON);
+    expect((await db.group.findUniqueOrThrow({ where: { id: plain.data.groupId } })).icon).toBeNull();
+
+    expect(await createGroup(owner.id, { name: "Bad", icon: "../etc/passwd", inviteEmails: [] })).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fieldErrors: { icon: expect.any(String) } },
+    });
+  });
+
+  it("lets the organizer change the icon or go back to the default", async () => {
+    const owner = await createUser();
+    const created = await createGroup(owner.id, { name: "Office", inviteEmails: [] });
+    if (!created.ok) throw new Error();
+    const { groupId } = created.data;
+
+    expect((await updateGroup(owner.id, { groupId, icon: "it" })).ok).toBe(true);
+    expect((await getHome(owner.id)).groups[0].icon).toBe("it");
+    // Leaving icon out keeps it.
+    expect((await updateGroup(owner.id, { groupId, name: "IT" })).ok).toBe(true);
+    expect((await getGroupView(owner.id, groupId))?.icon).toBe("it");
+    // Picking the default stores nothing.
+    expect((await updateGroup(owner.id, { groupId, icon: DEFAULT_GROUP_ICON })).ok).toBe(true);
+    expect((await db.group.findUniqueOrThrow({ where: { id: groupId } })).icon).toBeNull();
+  });
+
+  it("falls back to the default for an icon that no longer exists", async () => {
+    const owner = await createUser();
+    const created = await createGroup(owner.id, { name: "Old", inviteEmails: [] });
+    if (!created.ok) throw new Error();
+    await db.group.update({ where: { id: created.data.groupId }, data: { icon: "retired-icon" } });
+    expect((await getGroupView(owner.id, created.data.groupId))?.icon).toBe(DEFAULT_GROUP_ICON);
+  });
+
+  it("shows the group's icon on invitations", async () => {
+    const host = await createUser();
+    const me = await createUser({ email: "me@example.com" });
+    const created = await createGroup(host.id, { name: "Choir", icon: "church-groups", inviteEmails: ["me@example.com"] });
+    if (!created.ok) throw new Error();
+    expect((await getHome(me.id)).invitations[0].groupIcon).toBe("church-groups");
   });
 });
 

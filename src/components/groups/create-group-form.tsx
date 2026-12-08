@@ -5,14 +5,23 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { EmailChips } from "@/components/groups/email-chips";
 import { GroupFields, parseGroupFields, type GroupFieldValues } from "@/components/groups/group-fields";
+import { GroupIconSheet } from "@/components/groups/group-icon-picker";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { createGroup } from "@/features/groups/actions";
 import { MAX_INVITES_PER_REQUEST, MIN_MEMBERS } from "@/features/groups/contract";
+import { DEFAULT_GROUP_ICON } from "@/illustrations/groups/manifest";
 
 export function CreateGroupForm({ myEmail }: { myEmail: string }) {
   const router = useRouter();
-  const [values, setValues] = useState<GroupFieldValues>({ name: "", date: "", time: "", budget: "" });
+  const [values, setValues] = useState<GroupFieldValues>({
+    icon: DEFAULT_GROUP_ICON,
+    name: "",
+    date: "",
+    time: "",
+    budget: "",
+  });
+  const [picking, setPicking] = useState(false);
   const [emails, setEmails] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +62,13 @@ export function CreateGroupForm({ myEmail }: { myEmail: string }) {
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
-      <GroupFields values={values} onChange={setValues} errors={fieldErrors} />
+      <GroupFields values={values} onChange={setValues} onPickIcon={() => setPicking(true)} errors={fieldErrors} />
+      <GroupIconSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        value={values.icon}
+        onPick={(icon) => setValues((v) => ({ ...v, icon }))}
+      />
 
       <EmailChips
         label="Invite people"

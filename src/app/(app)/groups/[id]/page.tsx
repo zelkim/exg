@@ -5,6 +5,7 @@ import { Illustration } from "@/components/illustration";
 import { formatShortDate, people, requestTime } from "@/components/format";
 import { DrawnGroup } from "@/components/groups/drawn-group";
 import { EditGroupButton } from "@/components/groups/edit-group-sheet";
+import { GroupIcon } from "@/components/groups/group-icon";
 import { GroupMeta } from "@/components/groups/group-meta";
 import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
 import { MemberList } from "@/components/groups/member-list";
@@ -43,10 +44,12 @@ function Header({ group, now, eyebrow }: { group: GatheringGroupDTO | DrawnGroup
       title={group.name}
       eyebrow={eyebrow}
       back={{ href: "/", label: "Groups" }}
+      leading={<GroupIcon icon={group.icon} sparkles className="size-30" />}
+      align="center"
       action={group.isOwner ? <EditGroupButton group={group} /> : null}
     >
       <div className="mt-3">
-        <GroupMeta eventAt={group.eventAt} budget={group.budget} now={now} />
+        <GroupMeta eventAt={group.eventAt} budget={group.budget} now={now} className="justify-center" />
       </div>
     </PageHeader>
   );
@@ -70,7 +73,7 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
         <Illustration
           name="waiting"
           preserveAspectRatio="xMidYMid slice"
-          className="aspect-[440/200] w-full max-w-[440px] text-ink-3"
+          className="aspect-[440/200] w-full max-w-[300px] text-ink-3"
         />
         <h2 id="status-heading" className="font-display text-title text-ink" aria-live="polite">
           {waiting > 0 ? `Waiting on ${waitingOn}` : needed > 0 ? `Invite ${people(needed)} more` : "Drawing names…"}
@@ -128,6 +131,7 @@ function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
     <DrawnGroup
       groupId={group.id}
       groupName={group.name}
+      groupIcon={group.icon}
       recipient={group.recipient}
       revealSeen={group.revealSeen}
       wishlist={wishlist}

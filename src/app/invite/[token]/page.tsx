@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Illustration } from "@/components/illustration";
 import { formatEventDate, formatPesos, people } from "@/components/format";
+import { GroupIcon } from "@/components/groups/group-icon";
 import { InviteResponse } from "@/components/groups/invite-response";
 import { AvatarStack } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
@@ -39,7 +40,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
 
   return (
     <Shell>
-      <Illustration name="invite" className="size-36 text-ink-3" />
+      <GroupIcon icon={group.icon} className="size-32" />
       <div className="flex flex-col items-center gap-2">
         <p className="text-subhead text-ink-2">{invite.invitedBy.username} invited you to</p>
         <h1 className="font-display text-display break-words text-ink">{group.name}</h1>

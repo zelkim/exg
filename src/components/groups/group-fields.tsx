@@ -1,19 +1,26 @@
 "use client";
 
 import { manilaToIso } from "@/components/format";
+import { GroupIconButton } from "@/components/groups/group-icon-picker";
 import { TextField } from "@/components/ui/field";
 import { GROUP_NAME_MAX } from "@/features/groups/contract";
 
-export type GroupFieldValues = { name: string; date: string; time: string; budget: string };
+export type GroupFieldValues = { icon: string; name: string; date: string; time: string; budget: string };
 
-/** Name, optional date and time (Manila), optional budget in whole pesos. Shared by create and edit. */
+/**
+ * Icon, name, optional date and time (Manila), optional budget in whole pesos.
+ * Shared by create and edit. The icon picker is a sheet the parent shows when
+ * `onPickIcon` is called, so the edit sheet can hand over to it.
+ */
 export function GroupFields({
   values,
   onChange,
+  onPickIcon,
   errors = {},
 }: {
   values: GroupFieldValues;
   onChange: (values: GroupFieldValues) => void;
+  onPickIcon: () => void;
   errors?: Record<string, string | undefined>;
 }) {
   const set = (key: keyof GroupFieldValues) => (event: React.ChangeEvent<HTMLInputElement>) =>
@@ -21,6 +28,10 @@ export function GroupFields({
 
   return (
     <>
+      <div className="flex flex-col items-center gap-1">
+        <GroupIconButton value={values.icon} onOpen={onPickIcon} />
+        {errors.icon ? <p className="text-footnote text-danger">{errors.icon}</p> : null}
+      </div>
       <TextField
         label="Group name"
         name="name"
@@ -71,6 +82,7 @@ export function GroupFields({
 /** Turns the field strings into the contract's shape. */
 export function parseGroupFields(values: GroupFieldValues) {
   return {
+    icon: values.icon,
     name: values.name.trim(),
     eventAt: values.date ? manilaToIso(values.date, values.time) : null,
     budget: values.budget ? Number(values.budget) : null,

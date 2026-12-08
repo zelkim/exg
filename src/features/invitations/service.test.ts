@@ -184,6 +184,7 @@ describe("getInvitationByToken", () => {
       group: {
         id: groupId,
         name: "G",
+        icon: "mystery-gift",
         status: "GATHERING",
         eventAt: null,
         budget: null,

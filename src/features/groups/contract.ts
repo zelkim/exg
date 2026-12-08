@@ -20,10 +20,17 @@ export type PendingInviteDTO = {
   lastSentAt: IsoDateTime;
 };
 
+/**
+ * Slug of a group icon, from src/illustrations/groups/manifest.ts. Groups that
+ * never picked one get the default, so a DTO always carries a drawable icon.
+ */
+export type GroupIconSlug = string;
+
 /** A group as listed on the home screen. */
 export type GroupSummaryDTO = {
   id: string;
   name: string;
+  icon: GroupIconSlug;
   status: GroupStatus;
   /** Optional opening date. Only used for the countdown and a reminder email. */
   eventAt: IsoDateTime | null;
@@ -42,6 +49,7 @@ export type InvitationForMeDTO = {
   token: string;
   groupId: string;
   groupName: string;
+  groupIcon: GroupIconSlug;
   invitedBy: PersonDTO;
   memberCount: number;
   eventAt: IsoDateTime | null;
@@ -56,6 +64,7 @@ export type HomeDTO = {
 type GroupBase = {
   id: string;
   name: string;
+  icon: GroupIconSlug;
   eventAt: IsoDateTime | null;
   budget: Pesos | null;
   isOwner: boolean;
@@ -89,6 +98,8 @@ export type GroupViewDTO = GatheringGroupDTO | DrawnGroupDTO;
 
 export type CreateGroupInput = {
   name: string;
+  /** Omit or null for the default icon. */
+  icon?: GroupIconSlug | null;
   eventAt?: IsoDateTime | null;
   budget?: Pesos | null;
   /** May be empty; more can be invited later while the group is gathering. */
@@ -98,6 +109,8 @@ export type CreateGroupInput = {
 export type UpdateGroupInput = {
   groupId: string;
   name?: string;
+  /** Null goes back to the default icon. */
+  icon?: GroupIconSlug | null;
   eventAt?: IsoDateTime | null;
   budget?: Pesos | null;
 };

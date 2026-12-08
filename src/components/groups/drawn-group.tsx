@@ -17,6 +17,7 @@ import type { PersonDTO } from "@/features/shared/types";
 export function DrawnGroup({
   groupId,
   groupName,
+  groupIcon,
   recipient,
   revealSeen,
   wishlist,
@@ -24,6 +25,7 @@ export function DrawnGroup({
 }: {
   groupId: string;
   groupName: string;
+  groupIcon: string;
   recipient: PersonDTO;
   revealSeen: boolean;
   wishlist: ReactNode;
@@ -47,6 +49,7 @@ export function DrawnGroup({
           <motion.div key="reveal" exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <Reveal
               groupName={groupName}
+              groupIcon={groupIcon}
               recipient={recipient}
               wishlist={wishlist}
               onFinish={onFinish}

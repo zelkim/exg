@@ -3,6 +3,7 @@
 import { useAnimate, useReducedMotion, type AnimationPlaybackControls, type AnimationSequence } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GiftTag, NameOnTag } from "@/components/gift-tag";
+import { GroupIcon } from "@/components/groups/group-icon";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Illustration } from "@/components/illustration";
@@ -72,12 +73,14 @@ const calmSequence: AnimationSequence = [
  */
 export function Reveal({
   groupName,
+  groupIcon,
   recipient,
   wishlist,
   onFinish,
   onClose,
 }: {
   groupName: string;
+  groupIcon: string;
   recipient: PersonDTO;
   wishlist: ReactNode;
   onFinish: () => void;
@@ -142,7 +145,10 @@ export function Reveal({
     >
       <div ref={scope} className="mx-auto flex min-h-full max-w-[480px] flex-col px-5 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+24px)]">
         <div className="flex min-h-11 items-center justify-between gap-3">
-          <p className="truncate text-subhead text-ink-2">{groupName}</p>
+          <p className="flex min-w-0 items-center gap-2 text-subhead text-ink-2">
+            <GroupIcon icon={groupIcon} className="size-7" />
+            <span className="truncate">{groupName}</span>
+          </p>
           {done ? null : (
             <Button variant="plain" className="px-3" onClick={() => controls.current?.complete()}>
               Skip

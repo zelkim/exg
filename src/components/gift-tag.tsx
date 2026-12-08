@@ -43,16 +43,3 @@ export function NameOnTag({ name, className = "" }: { name: string; className?: 
     </>
   );
 }
-
-/** A tiny decorative tag for group cards; cranberry when a reveal is waiting. */
-export function MiniTag({ tone = "kraft" }: { tone?: "kraft" | "gift" }) {
-  return (
-    <svg viewBox="0 0 40 28" aria-hidden className="h-7 w-10 shrink-0">
-      <path
-        d="M11 1.5h26a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H11L2 20V8Z"
-        fill={tone === "gift" ? "var(--berry)" : "var(--kraft)"}
-      />
-      <circle cx="9.5" cy="14" r="2.2" fill="var(--surface)" />
-    </svg>
-  );
-}
