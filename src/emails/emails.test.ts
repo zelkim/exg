@@ -29,4 +29,15 @@ describe("email templates", () => {
     expect(email.text).toContain("A & B");
     expect(invitationEmail({ url: "http://x", inviterName: "s", groupName: "G", eventAt: null, budget: 1500 }).text).toContain("₱1,500");
   });
+
+  it("reads like a note: a greeting by name, no hidden preview text, no exclamation-mark subjects", () => {
+    const named = namesDrawnEmail({ url: "http://x", groupName: "Office", organizer: "sean", name: "Tita <Baby>" });
+    expect(named.text.startsWith("Hi Tita <Baby>,")).toBe(true);
+    expect(named.html).toContain("Hi Tita &lt;Baby&gt;,");
+    expect(namesDrawnEmail({ url: "http://x", groupName: "Office", organizer: "sean" }).text.startsWith("Hi,")).toBe(true);
+    for (const email of [named, groupReadyHostEmail({ url: "http://x", groupName: "Office", memberCount: 5 })]) {
+      expect(email.html).not.toContain("display:none");
+      expect(email.subject).not.toContain("!");
+    }
+  });
 });

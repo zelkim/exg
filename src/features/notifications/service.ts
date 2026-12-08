@@ -62,7 +62,7 @@ export async function sendNamesDrawnEmails(groupId: string, { reshuffled = false
       name: true,
       status: true,
       owner: { select: personSelect },
-      memberships: { select: { user: { select: { id: true, email: true } } } },
+      memberships: { select: { user: { select: { id: true, email: true, username: true } } } },
     },
   });
   if (!group || group.status !== "DRAWN") return 0;
@@ -70,7 +70,7 @@ export async function sendNamesDrawnEmails(groupId: string, { reshuffled = false
   const results = await Promise.all(
     group.memberships.map(({ user }) =>
       sendOnce("NAMES_DRAWN", groupId, user, () =>
-        namesDrawnEmail({ url: groupUrl(groupId), groupName: group.name, organizer, reshuffled }),
+        namesDrawnEmail({ url: groupUrl(groupId), groupName: group.name, organizer, reshuffled, name: user.username }),
       ),
     ),
   );
@@ -90,7 +90,7 @@ export async function sendGroupReadyEmails(groupId: string): Promise<number> {
       status: true,
       ownerId: true,
       owner: { select: personSelect },
-      memberships: { select: { user: { select: { id: true, email: true } } } },
+      memberships: { select: { user: { select: { id: true, email: true, username: true } } } },
       _count: { select: { invitations: { where: { status: "PENDING" } } } },
     },
   });
@@ -102,8 +102,8 @@ export async function sendGroupReadyEmails(groupId: string): Promise<number> {
     group.memberships.map(({ user }) =>
       sendOnce("GROUP_READY", groupId, user, () =>
         user.id === group.ownerId
-          ? groupReadyHostEmail({ url: groupUrl(groupId), groupName: group.name, memberCount })
-          : groupReadyMemberEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name, organizer }),
+          ? groupReadyHostEmail({ url: groupUrl(groupId), groupName: group.name, memberCount, name: user.username })
+          : groupReadyMemberEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name, organizer, name: user.username }),
       ),
     ),
   );
@@ -119,7 +119,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
       name: true,
       eventAt: true,
       status: true,
-      memberships: { select: { user: { select: { id: true, email: true } } } },
+      memberships: { select: { user: { select: { id: true, email: true, username: true } } } },
       emailLogs: { where: { type: "EVENT_REMINDER" }, select: { userId: true } },
     },
   });
@@ -129,7 +129,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
     for (const { user } of group.memberships) {
       if (done.has(user.id)) continue;
       const didSend = await sendOnce("EVENT_REMINDER", group.id, user, () =>
-        reminderEmail({ url: groupUrl(group.id), groupName: group.name, eventAt: group.eventAt!, drawn: group.status === "DRAWN" }),
+        reminderEmail({ url: groupUrl(group.id), groupName: group.name, eventAt: group.eventAt!, drawn: group.status === "DRAWN", name: user.username }),
       );
       if (didSend) sent++;
     }
@@ -172,7 +172,7 @@ export async function nudgeRecipientWishlist(
     where: { groupId_giverId: { groupId, giverId: userId } },
     select: {
       group: { select: { name: true, status: true } },
-      receiver: { select: { id: true, email: true, _count: { select: { wishlistItems: true } } } },
+      receiver: { select: { id: true, email: true, username: true, _count: { select: { wishlistItems: true } } } },
     },
   });
   if (!assignment || assignment.group.status !== "DRAWN") return fail("NOT_FOUND", "That group does not exist.");
@@ -192,7 +192,7 @@ export async function nudgeRecipientWishlist(
     return fail("RATE_LIMITED", "You already sent a reminder today. You can send another tomorrow.");
   }
   try {
-    await sendEmail({ to: receiver.email, ...wishlistNudgeEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name }) });
+    await sendEmail({ to: receiver.email, ...wishlistNudgeEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name, name: receiver.username }) });
   } catch (error) {
     await release("WISHLIST_NUDGE", groupId, receiver.id);
     console.error(`[notifications] WISHLIST_NUDGE email to user ${receiver.id} failed`, error);

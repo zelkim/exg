@@ -61,10 +61,10 @@ describe("ready to draw", () => {
     expect((await db.group.findUniqueOrThrow({ where: { id: groupId } })).status).toBe("GATHERING");
     expect(await db.assignment.count()).toBe(0);
 
-    const host = subjects("Everyone’s in! Time to draw names");
+    const host = testOutbox.filter((m) => m.subject.endsWith("Time to draw names"));
     expect(host).toHaveLength(1);
     expect(host[0].to).toBe(owner.email);
-    expect(subjects("Everyone’s in for")).toHaveLength(2);
+    expect(subjects("Everyone’s in for").filter((m) => !m.subject.includes("Time to draw"))).toHaveLength(2);
     expect(await sendGroupReadyEmails(groupId)).toBe(0);
     expect(testOutbox).toHaveLength(3);
 
@@ -191,7 +191,7 @@ describe("reshuffleNames", () => {
     const old = new Map(before.map((a) => [a.giverId, a.receiverId]));
     for (const a of after) expect(old.get(a.giverId)).not.toBe(a.receiverId);
     expect(await db.membership.count({ where: { groupId, revealSeenAt: { not: null } } })).toBe(0);
-    expect(subjects("New names in")).toHaveLength(5);
+    expect(subjects("Names were redrawn in")).toHaveLength(5);
 
     expect(await reshuffleNames(invitees[0].id, { groupId })).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
   });

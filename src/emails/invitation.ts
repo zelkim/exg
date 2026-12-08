@@ -14,14 +14,13 @@ export function invitationEmail(input: {
 
   return renderEmail({
     subject: `${input.inviterName} invited you to ${input.groupName}`,
-    preheader: `Join ${input.groupName} on Monitoa.`,
-    heading: `You're invited to ${input.groupName}`,
     paragraphs: [
-      `${input.inviterName} wants you in their Secret Santa group.`,
+      `${input.inviterName} invited you to ${input.groupName}, their Secret Santa group on Monitoa.`,
       ...details,
       "Once everyone has answered, the organizer draws names from the Santa hat and you’ll find out who you got.",
     ],
     action: { label: "See the invitation", url: input.url },
+    footer: `You’re getting this because ${input.inviterName} invited this email address on Monitoa.`,
   });
 }
 
