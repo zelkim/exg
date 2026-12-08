@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { safeReturnTo } from "@/components/format";
-import { USERNAME_MAX } from "@/features/auth/contract";
+import { USERNAME_MAX, normalizeUsername } from "@/features/auth/contract";
 import { requireUser } from "@/features/auth/queries";
 
 export const metadata: Metadata = { title: "Welcome" };
 
 /** A starting suggestion from the email's local part, cleaned to the username rules. */
 function suggest(email: string) {
-  return email
-    .split("@")[0]
-    .replace(/[^A-Za-z0-9_.]/g, "")
-    .slice(0, USERNAME_MAX);
+  return normalizeUsername(
+    email
+      .split("@")[0]
+      .replace(/[^\p{L}\p{M}\p{N} ._'’&-]/gu, "")
+      .slice(0, USERNAME_MAX),
+  );
 }
 
 export default async function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {

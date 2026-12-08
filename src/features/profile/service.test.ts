@@ -9,24 +9,33 @@ beforeEach(resetDatabase);
 
 describe("validateUsername", () => {
   it.each([
-    ["ab", "Too short"],
-    ["a".repeat(21), "Too long"],
-    ["has space", "Use letters, numbers, underscores or periods"],
-    ["emoji🎁", "Use letters, numbers, underscores or periods"],
+    ["a", "Too short"],
+    ["  a  ", "Too short"],
+    ["a".repeat(31), "Too long"],
+    ["emoji🎁", "Use letters, numbers, spaces and . _ - ' &"],
+    ["<b>hi</b>", "Use letters, numbers, spaces and . _ - ' &"],
+    ["...", "Include at least one letter or number"],
   ])("rejects %s", (name, reason) => {
     expect(validateUsername(name)).toEqual({ ok: false, reason });
   });
 
-  it("accepts letters, digits, underscore and period", () => {
-    expect(validateUsername("Bea.Santos_2")).toEqual({ ok: true, username: "Bea.Santos_2" });
+  it.each(["Bea.Santos_2", "Tita Baby", "Jun-jun", "Ma'am Joy", "Ñora", "Tom & Jerry", "Ate Lyn 2"])("accepts %s", (name) => {
+    expect(validateUsername(name)).toEqual({ ok: true, username: name });
   });
 
-  it("trims surrounding whitespace", () => {
+  it("trims and collapses whitespace", () => {
     expect(validateUsername("  migo ")).toEqual({ ok: true, username: "migo" });
+    expect(validateUsername(" Tita   Baby ")).toEqual({ ok: true, username: "Tita Baby" });
   });
 });
 
 describe("checkUsername", () => {
+  it("treats names that differ only in case or spacing as taken", async () => {
+    await createUser({ username: "Tita Baby" });
+    const viewer = await createUser({ username: null });
+    expect(await checkUsername(viewer.id, "tita   BABY")).toEqual({ available: false, reason: "That username is taken" });
+  });
+
   it("is case-insensitive about taken names", async () => {
     await createUser({ username: "Migo" });
     const viewer = await createUser({ username: null });
@@ -64,7 +73,7 @@ describe("completeOnboarding", () => {
 
   it("rejects invalid input", async () => {
     const me = await createUser({ username: null });
-    const result = await completeOnboarding(me.id, { username: "no spaces" });
+    const result = await completeOnboarding(me.id, { username: "<script>" });
     expect(result).toMatchObject({ ok: false, error: { code: "VALIDATION" } });
   });
 

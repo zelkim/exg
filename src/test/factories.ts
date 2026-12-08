@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { usernameKeyOf } from "@/features/auth/contract";
 import { db } from "@/lib/db";
 
 let counter = 0;
@@ -14,7 +15,7 @@ export async function createUser(overrides: { username?: string | null; email?: 
       email: overrides.email ?? `user${counter}-${randomUUID().slice(0, 8)}@example.com`,
       emailVerified: true,
       username,
-      usernameKey: username?.toLowerCase() ?? null,
+      usernameKey: username ? usernameKeyOf(username) : null,
       onboardedAt: username ? new Date() : null,
     },
   });

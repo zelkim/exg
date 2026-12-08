@@ -1,4 +1,5 @@
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
+import { usernameKeyOf } from "@/features/auth/contract";
 import { db } from "@/lib/db";
 import { AVATAR_VARIANT, ImageDecodeError, storeImage } from "@/lib/images";
 import { imageUrl } from "@/lib/people";
@@ -13,7 +14,7 @@ export function validateUsername(raw: unknown): { ok: true; username: string } |
 }
 
 async function isTakenByOther(userId: string, username: string) {
-  const owner = await db.user.findUnique({ where: { usernameKey: username.toLowerCase() }, select: { id: true } });
+  const owner = await db.user.findUnique({ where: { usernameKey: usernameKeyOf(username) }, select: { id: true } });
   return owner !== null && owner.id !== userId;
 }
 
@@ -41,7 +42,7 @@ async function setUsername(userId: string, input: unknown, markOnboarded: boolea
       where: { id: userId },
       data: {
         username,
-        usernameKey: username.toLowerCase(),
+        usernameKey: usernameKeyOf(username),
         name: username,
         ...(markOnboarded && !user.onboardedAt ? { onboardedAt: new Date() } : {}),
       },

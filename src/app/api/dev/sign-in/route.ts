@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { usernameKeyOf } from "@/features/auth/contract";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -12,7 +13,8 @@ const notFound = () => new Response("Not found", { status: 404 });
 export async function GET(request: Request) {
   if (process.env.NODE_ENV !== "development") return notFound();
 
-  const username = new URL(request.url).searchParams.get("as")?.trim().toLowerCase();
+  const as = new URL(request.url).searchParams.get("as");
+  const username = as ? usernameKeyOf(as) : "";
   if (!username) return new Response("Add ?as=<username>", { status: 400 });
   const user = await db.user.findUnique({ where: { usernameKey: username }, select: { id: true } });
   if (!user) return new Response(`No user named "${username}". Run pnpm db:seed first.`, { status: 404 });

@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icon";
 import { TextField } from "@/components/ui/field";
-import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@/features/auth/contract";
+import {
+  USERNAME_HAS_LETTER,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  USERNAME_PATTERN,
+  normalizeUsername,
+} from "@/features/auth/contract";
 import { checkUsername } from "@/features/profile/actions";
 
 export type UsernameStatus = "idle" | "checking" | "available" | "unavailable";
@@ -12,7 +18,8 @@ export type UsernameStatus = "idle" | "checking" | "available" | "unavailable";
 function localProblem(value: string): string | null {
   if (value.length < USERNAME_MIN) return `At least ${USERNAME_MIN} characters.`;
   if (value.length > USERNAME_MAX) return `${USERNAME_MAX} characters at most.`;
-  if (!USERNAME_PATTERN.test(value)) return "Use letters, numbers, underscores or periods.";
+  if (!USERNAME_PATTERN.test(value)) return "Use letters, numbers, spaces and . _ - ' &";
+  if (!USERNAME_HAS_LETTER.test(value)) return "Include at least one letter or number.";
   return null;
 }
 
@@ -34,8 +41,8 @@ export function UsernameField({
   serverError?: string | null;
 }) {
   const [result, setResult] = useState<{ value: string; available: boolean; reason?: string } | null>(null);
-  const trimmed = value.trim();
-  const unchanged = current !== undefined && trimmed.toLowerCase() === current.toLowerCase();
+  const trimmed = normalizeUsername(value);
+  const unchanged = current !== undefined && trimmed.toLowerCase() === normalizeUsername(current).toLowerCase();
   const problem = trimmed && !unchanged ? localProblem(trimmed) : null;
   const needsCheck = Boolean(trimmed) && !unchanged && !problem;
 
@@ -80,14 +87,13 @@ export function UsernameField({
     <TextField
       label="Username"
       name="username"
-      autoComplete="username"
-      autoCapitalize="none"
+      autoComplete="nickname"
+      autoCapitalize="words"
       autoCorrect="off"
       spellCheck={false}
       maxLength={USERNAME_MAX}
-      prefix="@"
       value={value}
-      onChange={(event) => onChange(event.target.value.replace(/\s/g, ""))}
+      onChange={(event) => onChange(event.target.value)}
       error={error}
       hint={
         <span aria-live="polite" className="inline-flex items-center gap-1">
@@ -95,11 +101,11 @@ export function UsernameField({
           {status === "available" && !unchanged ? (
             <>
               <Icon name="check" className="size-4 text-accent" />
-              <span className="text-ink">@{trimmed} is available</span>
+              <span className="text-ink">{trimmed} is available</span>
             </>
           ) : null}
           {status === "idle" || unchanged
-            ? `This is how people in your groups see you. ${USERNAME_MIN}–${USERNAME_MAX} letters, numbers, _ or .`
+            ? `This is how people in your groups see you, so a nickname or your real name works. Up to ${USERNAME_MAX} characters; spaces are fine.`
             : null}
         </span>
       }
