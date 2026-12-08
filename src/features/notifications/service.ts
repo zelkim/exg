@@ -1,11 +1,15 @@
 import { MIN_MEMBERS } from "@/features/groups/contract";
-import { groupReadyHostEmail, groupReadyMemberEmail, namesDrawnEmail, reminderEmail } from "@/emails";
+import { groupReadyHostEmail, groupReadyMemberEmail, namesDrawnEmail, reminderEmail, wishlistNudgeEmail } from "@/emails";
+import { groupRefSchema } from "@/features/groups/schema";
+import { fail, ok, type ActionResult } from "@/features/shared/result";
+import type { IsoDateTime } from "@/features/shared/types";
 import { toPerson, personSelect } from "@/lib/people";
 import type { EmailType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { isUniqueViolation } from "@/lib/prisma-errors";
+import { validationFailure } from "@/lib/validation";
 
 export const REMINDER_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -131,4 +135,69 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
     }
   }
   return sent;
+}
+
+/** A giver can remind their recipient about an empty wishlist once per this long. */
+export const WISHLIST_NUDGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When the signed-in giver last reminded their recipient in this group, if it
+ * still counts against the cooldown. The log is keyed by the recipient, and
+ * only one person in a group draws them, so this is always the giver's own.
+ */
+export async function lastWishlistNudgeAt(groupId: string, recipientId: string, now = new Date()): Promise<Date | null> {
+  const log = await db.emailLog.findUnique({
+    where: { type_groupId_userId: { type: "WISHLIST_NUDGE", groupId, userId: recipientId } },
+    select: { createdAt: true },
+  });
+  if (!log || now.getTime() - log.createdAt.getTime() >= WISHLIST_NUDGE_COOLDOWN_MS) return null;
+  return log.createdAt;
+}
+
+/**
+ * The giver asks us to email their recipient, whose wishlist is empty, to add
+ * some ideas. Anonymous: the email never names the giver, and nothing is shown
+ * to the recipient in the app. Once per cooldown per recipient and group.
+ */
+export async function nudgeRecipientWishlist(
+  userId: string,
+  input: unknown,
+  now = new Date(),
+): Promise<ActionResult<{ sentAt: IsoDateTime }>> {
+  const parsed = groupRefSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  const { groupId } = parsed.data;
+
+  const assignment = await db.assignment.findUnique({
+    where: { groupId_giverId: { groupId, giverId: userId } },
+    select: {
+      group: { select: { name: true, status: true } },
+      receiver: { select: { id: true, email: true, _count: { select: { wishlistItems: true } } } },
+    },
+  });
+  if (!assignment || assignment.group.status !== "DRAWN") return fail("NOT_FOUND", "That group does not exist.");
+  const { receiver, group } = assignment;
+  if (receiver._count.wishlistItems > 0) return fail("CONFLICT", "They’ve already added to their wishlist.");
+
+  // An old nudge no longer blocks a new one.
+  await db.emailLog.deleteMany({
+    where: {
+      type: "WISHLIST_NUDGE",
+      groupId,
+      userId: receiver.id,
+      createdAt: { lte: new Date(now.getTime() - WISHLIST_NUDGE_COOLDOWN_MS) },
+    },
+  });
+  if (!(await claim("WISHLIST_NUDGE", groupId, receiver.id))) {
+    return fail("RATE_LIMITED", "You already sent a reminder today. You can send another tomorrow.");
+  }
+  try {
+    await sendEmail({ to: receiver.email, ...wishlistNudgeEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name }) });
+  } catch (error) {
+    await release("WISHLIST_NUDGE", groupId, receiver.id);
+    console.error(`[notifications] WISHLIST_NUDGE email to user ${receiver.id} failed`, error);
+    return fail("UPSTREAM", "We couldn’t send the reminder. Try again in a bit.");
+  }
+  const sentAt = await lastWishlistNudgeAt(groupId, receiver.id, now);
+  return ok({ sentAt: (sentAt ?? now).toISOString() });
 }

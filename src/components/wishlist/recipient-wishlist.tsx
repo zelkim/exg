@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { Illustration } from "@/components/illustration";
 import { formatPesos, storeLinkLabel } from "@/components/format";
@@ -9,8 +9,20 @@ import { ItemLightbox } from "@/components/wishlist/item-lightbox";
 import { ItemThumb } from "@/components/wishlist/item-thumb";
 import type { WishlistItemDTO } from "@/features/wishlist/contract";
 
-/** Someone else's wishlist, read-only, in their order. Tap an item for its picture and details. */
-export function RecipientWishlist({ name, items }: { name: string; items: WishlistItemDTO[] }) {
+/**
+ * Someone else's wishlist, read-only, in their order. Tap an item for its
+ * picture and details. `emptyAction` sits under the empty state (the
+ * anonymous reminder).
+ */
+export function RecipientWishlist({
+  name,
+  items,
+  emptyAction,
+}: {
+  name: string;
+  items: WishlistItemDTO[];
+  emptyAction?: ReactNode;
+}) {
   const [viewing, setViewing] = useState<number | null>(null);
   if (items.length === 0) {
     return (
@@ -21,6 +33,7 @@ export function RecipientWishlist({ name, items }: { name: string; items: Wishli
           Their wishlist shows up here the moment they add to it. Until then, think about what they’d never buy
           for themselves.
         </p>
+        {emptyAction ? <div className="mt-1 w-full">{emptyAction}</div> : null}
       </div>
     );
   }

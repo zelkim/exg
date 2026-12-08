@@ -157,8 +157,8 @@ export async function reshuffleNames(userId: string, input: unknown): Promise<Ac
     await tx.assignment.createMany({ data: pairs.map((p) => ({ groupId, ...p })) });
     await tx.group.update({ where: { id: groupId }, data: { drawnAt: new Date() } });
     await tx.membership.updateMany({ where: { groupId }, data: { revealSeenAt: null } });
-    // The old "names are drawn" emails are stale; everyone hears about the new draw.
-    await tx.emailLog.deleteMany({ where: { groupId, type: "NAMES_DRAWN" } });
+    // New givers: everyone hears about the new draw, and earlier wishlist nudges no longer count against anyone.
+    await tx.emailLog.deleteMany({ where: { groupId, type: { in: ["NAMES_DRAWN", "WISHLIST_NUDGE"] } } });
     // A presentation walks the old loop; the organizer starts a fresh one for the new draw.
     await tx.presentation.deleteMany({ where: { groupId } });
   });

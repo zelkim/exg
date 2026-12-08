@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { ListSection } from "@/components/ui/list";
 import { RecipientWishlist } from "@/components/wishlist/recipient-wishlist";
+import { WishlistNudge } from "@/components/wishlist/wishlist-nudge";
 import { requireOnboardedUser } from "@/features/auth/queries";
 import { MIN_MEMBERS, readyToDraw, type DrawnGroupDTO, type GatheringGroupDTO } from "@/features/groups/contract";
 import { getGroupView } from "@/features/groups/queries";
@@ -136,7 +137,15 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
 }
 
 function Drawn({ group, now, recipientHidden }: { group: DrawnGroupDTO; now: number; recipientHidden: boolean }) {
-  const wishlist = <RecipientWishlist name={group.recipient.username} items={group.recipientWishlist} />;
+  const wishlist = (
+    <RecipientWishlist
+      name={group.recipient.username}
+      items={group.recipientWishlist}
+      emptyAction={
+        <WishlistNudge groupId={group.id} name={group.recipient.username} initialSentAt={group.wishlistNudgedAt} />
+      }
+    />
+  );
   return (
     <DrawnGroup
       // A reshuffle is a new draw: start over, so its reveal plays.

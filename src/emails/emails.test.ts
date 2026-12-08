@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupReadyHostEmail, groupReadyMemberEmail, invitationEmail, magicLinkEmail, namesDrawnEmail, reminderEmail } from ".";
+import { groupReadyHostEmail, groupReadyMemberEmail, invitationEmail, magicLinkEmail, namesDrawnEmail, reminderEmail, wishlistNudgeEmail } from ".";
 
 describe("email templates", () => {
   it("render html and text with the action link", () => {
@@ -12,6 +12,7 @@ describe("email templates", () => {
       groupReadyHostEmail({ url, groupName: "Office", memberCount: 5 }),
       groupReadyMemberEmail({ url, groupName: "Office", organizer: "sean" }),
       reminderEmail({ url, groupName: "Office", eventAt: new Date("2026-12-24T10:00:00Z"), drawn: true }),
+      wishlistNudgeEmail({ url, groupName: "Office" }),
     ]) {
       expect(email.subject.length).toBeGreaterThan(0);
       expect(email.html).toContain("http://localhost:3000/x?a=1&amp;b=2");

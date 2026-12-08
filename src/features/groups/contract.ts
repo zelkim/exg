@@ -97,6 +97,11 @@ export type DrawnGroupDTO = GroupBase & {
   recipient: PersonDTO;
   /** In the recipient's own preferred order. */
   recipientWishlist: WishlistItemDTO[];
+  /**
+   * When you last emailed your recipient (anonymously) to fill in their empty
+   * wishlist, while that still blocks another reminder; null when you can send one.
+   */
+  wishlistNudgedAt: IsoDateTime | null;
   /** Event-day presentation mode: big-screen button for the organizer, "Live now" card for members. */
   presentation: GroupPresentationDTO;
 };

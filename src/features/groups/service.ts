@@ -1,5 +1,6 @@
 import { lockGroup } from "@/features/draw/service";
 import { addInvitations, sendInvitationEmails } from "@/features/invitations/service";
+import { lastWishlistNudgeAt } from "@/features/notifications/service";
 import { getGroupPresentation } from "@/features/presentation/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import { toWishlistItemDTO } from "@/features/wishlist/service";
@@ -227,6 +228,8 @@ export async function getGroupView(userId: string, groupId: string): Promise<Gro
     revealSeen: me.revealSeenAt !== null,
     recipient: toPerson(recipient),
     recipientWishlist: wishlistItems.map(toWishlistItemDTO),
+    wishlistNudgedAt:
+      wishlistItems.length === 0 ? iso(await lastWishlistNudgeAt(group.id, recipient.id)) : null,
     presentation: await getGroupPresentation(group.id, group.eventAt, group.drawnAt),
   };
 }

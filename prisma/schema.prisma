@@ -231,6 +231,8 @@ enum EmailType {
   EVENT_REMINDER
   /// Everyone has answered: the organizer is asked to draw, everyone else told it is coming.
   GROUP_READY
+  /// A giver asked us to remind their (empty-wishlist) recipient, anonymously. Reusable after a cooldown.
+  WISHLIST_NUDGE
 }
 
 /// One row per notification actually claimed for sending; the unique key
