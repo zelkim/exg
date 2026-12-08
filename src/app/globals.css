@@ -141,6 +141,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* In-page links (sign-in's "How it works") glide; data-scroll-behavior on <html> keeps route changes instant. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   body {
     background: var(--bg);
     color: var(--ink);

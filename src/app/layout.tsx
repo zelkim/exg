@@ -29,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={display.variable}>
+    <html lang="en" className={display.variable} data-scroll-behavior="smooth">
       <body className="min-h-dvh">
         <MotionProvider>
           <div
