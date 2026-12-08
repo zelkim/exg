@@ -213,6 +213,8 @@ model ShoppingSearchCache {
 enum EmailType {
   NAMES_DRAWN
   EVENT_REMINDER
+  /// Everyone has answered: the organizer is asked to draw, everyone else told it is coming.
+  GROUP_READY
 }
 
 /// One row per notification actually claimed for sending; the unique key

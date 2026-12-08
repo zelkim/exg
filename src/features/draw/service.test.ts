@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignSecretSantas, sattoloCycle } from "./service";
+import { assignSecretSantas, reshuffleSecretSantas, sattoloCycle } from "./service";
 
 function followCycle(pairs: { giverId: string; receiverId: string }[]) {
   const next = new Map(pairs.map((p) => [p.giverId, p.receiverId]));
@@ -61,6 +61,24 @@ describe("assignSecretSantas", () => {
         expect(new Set(pairs.map((p) => p.receiverId))).toEqual(new Set(ids));
         // One single cycle through everyone.
         expect(followCycle(pairs)).toEqual({ returnedToStart: true, length: size });
+      }
+    }
+  });
+});
+
+describe("reshuffleSecretSantas", () => {
+  it("gives everyone someone new, in one closed loop, for groups of 3 to 30", () => {
+    for (let size = 3; size <= 30; size++) {
+      const ids = Array.from({ length: size }, (_, i) => `m${i}`);
+      for (let run = 0; run < 40; run++) {
+        const before = assignSecretSantas(ids);
+        const after = reshuffleSecretSantas(ids, before);
+        const old = new Map(before.map((p) => [p.giverId, p.receiverId]));
+        for (const pair of after) {
+          expect(pair.receiverId).not.toBe(pair.giverId);
+          expect(pair.receiverId).not.toBe(old.get(pair.giverId));
+        }
+        expect(followCycle(after)).toEqual({ returnedToStart: true, length: size });
       }
     }
   });

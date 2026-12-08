@@ -84,7 +84,7 @@ export function CreateGroupForm({ myEmail }: { myEmail: string }) {
       <div className="flex gap-3 rounded-card bg-accent-tint p-4 text-subhead text-ink">
         <Icon name="gift" className="mt-0.5 size-5 shrink-0 text-accent" />
         <p>
-          Names are drawn automatically once everyone you invited has accepted. A draw needs at least {MIN_MEMBERS}{" "}
+          Once everyone you invited has answered, we’ll email you to draw names. A draw needs at least {MIN_MEMBERS}{" "}
           people, including you
           {short > 0 ? `, so invite ${short === 1 ? "1 more person" : `${short} more people`}` : ""}.
         </p>

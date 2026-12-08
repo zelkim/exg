@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Illustration } from "@/components/illustration";
 import { formatShortDate, people, requestTime } from "@/components/format";
+import { DrawNamesButton, ReshuffleButton } from "@/components/groups/draw-controls";
 import { DrawnGroup } from "@/components/groups/drawn-group";
 import { EditGroupButton } from "@/components/groups/edit-group-sheet";
 import { GroupIcon } from "@/components/groups/group-icon";
@@ -17,7 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { ListSection } from "@/components/ui/list";
 import { RecipientWishlist } from "@/components/wishlist/recipient-wishlist";
 import { requireOnboardedUser } from "@/features/auth/queries";
-import { MIN_MEMBERS, type DrawnGroupDTO, type GatheringGroupDTO } from "@/features/groups/contract";
+import { MIN_MEMBERS, readyToDraw, type DrawnGroupDTO, type GatheringGroupDTO } from "@/features/groups/contract";
 import { getGroupView } from "@/features/groups/queries";
 
 export async function generateMetadata({ params }: PageProps<"/groups/[id]">): Promise<Metadata> {
@@ -63,6 +64,9 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
   const names = group.pending.map((p) => p.person?.username ?? p.email);
   const waitingOn =
     names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const ready = readyToDraw(group.members.length, waiting);
+  const organizer = group.members.find((m) => m.isOwner)?.username ?? "The organizer";
+  const drawnBy = group.isOwner ? "You draw names" : `${organizer} draws names`;
 
   return (
     <div className="flex flex-col gap-8">
@@ -76,15 +80,18 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
           className="aspect-[440/200] w-full max-w-[300px] text-ink-3"
         />
         <h2 id="status-heading" className="font-display text-title text-ink" aria-live="polite">
-          {waiting > 0 ? `Waiting on ${waitingOn}` : needed > 0 ? `Invite ${people(needed)} more` : "Drawing names…"}
+          {ready ? "Everyone’s in!" : waiting > 0 ? `Waiting on ${waitingOn}` : `Invite ${people(needed)} more`}
         </h2>
         <p className="max-w-[36ch] text-body text-ink-2">
-          {waiting > 0
-            ? `${group.members.length} of ${total} are in. Names are drawn automatically the moment everyone has answered.`
-            : needed > 0
-              ? `A draw needs at least ${MIN_MEMBERS} people. Names are drawn as soon as everyone invited has joined.`
-              : "Everyone is in. This page updates on its own."}
+          {ready
+            ? group.isOwner
+              ? `All ${group.members.length} names are in the Santa hat. Draw whenever you’re ready, and everyone finds out at once.`
+              : `All ${group.members.length} names are in the Santa hat. Now we wait for ${organizer} to draw. We’ll email you when it happens.`
+            : waiting > 0
+              ? `${group.members.length} of ${total} are in. ${drawnBy} once everyone has answered.`
+              : `A draw needs at least ${MIN_MEMBERS} people. ${drawnBy} once everyone invited has joined.`}
         </p>
+        {ready && group.isOwner ? <DrawNamesButton groupId={group.id} /> : null}
       </section>
 
       {group.myWishlistCount === 0 ? (
@@ -129,6 +136,8 @@ function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
   const wishlist = <RecipientWishlist name={group.recipient.username} items={group.recipientWishlist} />;
   return (
     <DrawnGroup
+      // A reshuffle is a new draw: start over, so its reveal plays.
+      key={group.drawnAt}
       groupId={group.id}
       groupName={group.name}
       groupIcon={group.icon}
@@ -151,6 +160,7 @@ function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
           {wishlist}
         </section>
         <MemberList members={group.members} title="In this group" showJoined={false} />
+        {group.isOwner ? <ReshuffleButton groupId={group.id} /> : null}
       </div>
     </DrawnGroup>
   );

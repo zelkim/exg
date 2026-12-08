@@ -1,4 +1,6 @@
-import { namesDrawnEmail, reminderEmail } from "@/emails";
+import { MIN_MEMBERS } from "@/features/groups/contract";
+import { groupReadyHostEmail, groupReadyMemberEmail, namesDrawnEmail, reminderEmail } from "@/emails";
+import { toPerson, personSelect } from "@/lib/people";
 import type { EmailType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
@@ -45,16 +47,60 @@ async function sendOnce(
   }
 }
 
-/** "Come see who you got" to every member. Safe to call more than once. */
-export async function sendNamesDrawnEmails(groupId: string): Promise<number> {
+/**
+ * "Come see who you got" to every member, after the draw or a reshuffle.
+ * Safe to call more than once: each member gets it once per draw.
+ */
+export async function sendNamesDrawnEmails(groupId: string, { reshuffled = false } = {}): Promise<number> {
   const group = await db.group.findUnique({
     where: { id: groupId },
-    select: { name: true, status: true, memberships: { select: { user: { select: { id: true, email: true } } } } },
+    select: {
+      name: true,
+      status: true,
+      owner: { select: personSelect },
+      memberships: { select: { user: { select: { id: true, email: true } } } },
+    },
   });
   if (!group || group.status !== "DRAWN") return 0;
+  const organizer = toPerson(group.owner).username;
   const results = await Promise.all(
     group.memberships.map(({ user }) =>
-      sendOnce("NAMES_DRAWN", groupId, user, () => namesDrawnEmail({ url: groupUrl(groupId), groupName: group.name })),
+      sendOnce("NAMES_DRAWN", groupId, user, () =>
+        namesDrawnEmail({ url: groupUrl(groupId), groupName: group.name, organizer, reshuffled }),
+      ),
+    ),
+  );
+  return results.filter(Boolean).length;
+}
+
+/**
+ * Everyone has answered. The organizer is asked to draw names; everyone else
+ * hears that the draw is coming. Once per member until the group gets new
+ * invites; does nothing unless the group is still ready.
+ */
+export async function sendGroupReadyEmails(groupId: string): Promise<number> {
+  const group = await db.group.findUnique({
+    where: { id: groupId },
+    select: {
+      name: true,
+      status: true,
+      ownerId: true,
+      owner: { select: personSelect },
+      memberships: { select: { user: { select: { id: true, email: true } } } },
+      _count: { select: { invitations: { where: { status: "PENDING" } } } },
+    },
+  });
+  if (!group || group.status !== "GATHERING" || group._count.invitations > 0) return 0;
+  if (group.memberships.length < MIN_MEMBERS) return 0;
+  const organizer = toPerson(group.owner).username;
+  const memberCount = group.memberships.length;
+  const results = await Promise.all(
+    group.memberships.map(({ user }) =>
+      sendOnce("GROUP_READY", groupId, user, () =>
+        user.id === group.ownerId
+          ? groupReadyHostEmail({ url: groupUrl(groupId), groupName: group.name, memberCount })
+          : groupReadyMemberEmail({ url: `${env.appUrl}/wishlist`, groupName: group.name, organizer }),
+      ),
     ),
   );
   return results.filter(Boolean).length;

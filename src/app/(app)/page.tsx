@@ -39,7 +39,7 @@ export default async function HomePage() {
           <Illustration name="empty-groups" className="size-40 text-ink-3" />
           <h2 className="font-display text-title text-ink">Start your first exchange</h2>
           <p className="max-w-[32ch] text-body text-ink-2">
-            Make a group, invite people by email, and names are drawn the moment everyone is in.
+            Make a group, invite people by email, and draw names once everyone is in.
           </p>
           <ButtonLink href="/groups/new" size="lg" icon="plus" className="mt-2">
             Create a group

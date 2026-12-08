@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { invitationEmail } from "@/emails";
-import { lockGroup, maybeDraw } from "@/features/draw/service";
+import { isReadyToDraw, lockGroup } from "@/features/draw/service";
 import { emailSchema } from "@/features/groups/schema";
-import { sendNamesDrawnEmails } from "@/features/notifications/service";
+import { sendGroupReadyEmails } from "@/features/notifications/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import { groupIconEntry } from "@/illustrations/groups/manifest";
 import { db, type Tx } from "@/lib/db";
@@ -10,15 +10,13 @@ import { afterResponse } from "@/lib/after-response";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { personSelect, toPerson } from "@/lib/people";
+import { inTransaction, refuse } from "@/lib/transaction";
 import { validationFailure } from "@/lib/validation";
-import type { AcceptResultDTO, DrawOutcomeDTO, InvitationViewDTO, InviteResultDTO } from "./contract";
+import type { AcceptResultDTO, InvitationViewDTO, InviteResultDTO, ReadyOutcomeDTO } from "./contract";
 import { invitationIdSchema, inviteSchema, tokenSchema } from "./schema";
 
 /** Minimum gap between two sends of the same invitation. */
 export const RESEND_INTERVAL_MS = 60_000;
-
-// Lock waits can queue behind other events on the same group.
-const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
 
 export const newInviteToken = () => randomBytes(24).toString("base64url");
 export const inviteUrl = (token: string) => `${env.appUrl}/invite/${token}`;
@@ -115,34 +113,16 @@ export async function sendInvitationEmails(invitationIds: string[]): Promise<voi
   });
 }
 
-async function notifyIfDrawn(groupId: string, drawn: boolean) {
-  if (!drawn) return;
+/** Everyone has answered: tell the organizer to draw, and everyone else that it is coming. */
+async function notifyIfReady(groupId: string, ready: boolean) {
+  if (!ready) return;
   await afterResponse(async () => {
     try {
-      await sendNamesDrawnEmails(groupId);
+      await sendGroupReadyEmails(groupId);
     } catch (error) {
-      console.error(`[invitations] names-drawn emails for group ${groupId} failed`, error);
+      console.error(`[invitations] group-ready emails for group ${groupId} failed`, error);
     }
   });
-}
-
-class Refusal extends Error {
-  constructor(readonly result: ActionResult<never>) {
-    super(result.ok ? "" : result.error.message);
-  }
-}
-const refuse = (...args: Parameters<typeof fail>): never => {
-  throw new Refusal(fail(...args));
-};
-
-/** Runs `work` in a transaction; a `refuse(...)` inside rolls back and becomes the result. */
-async function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return ok(await db.$transaction(work, TX_OPTIONS));
-  } catch (error) {
-    if (error instanceof Refusal) return error.result;
-    throw error;
-  }
 }
 
 export async function inviteToGroup(userId: string, input: unknown): Promise<ActionResult<InviteResultDTO>> {
@@ -157,6 +137,8 @@ export async function inviteToGroup(userId: string, input: unknown): Promise<Act
     if (group.ownerId !== userId) return refuse("FORBIDDEN", "Only the organizer can invite people.");
     if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names are already drawn, so the group is closed.");
     const inviter = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
+    // New invites make the group not ready; when they are answered, "ready" is news again.
+    await tx.emailLog.deleteMany({ where: { groupId, type: "GROUP_READY" } });
     return addInvitations(tx, { groupId, inviterId: userId, inviterEmail: inviter.email, emails });
   });
   if (!result.ok) return result;
@@ -183,7 +165,7 @@ export async function resendInvitation(userId: string, input: unknown, now = new
   return okVoid();
 }
 
-export async function revokeInvitation(userId: string, input: unknown): Promise<ActionResult<DrawOutcomeDTO>> {
+export async function revokeInvitation(userId: string, input: unknown): Promise<ActionResult<ReadyOutcomeDTO>> {
   const parsed = invitationIdSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
   const found = await db.invitation.findUnique({ where: { id: parsed.data.invitationId }, select: { groupId: true } });
@@ -195,12 +177,12 @@ export async function revokeInvitation(userId: string, input: unknown): Promise<
     if (group.ownerId !== userId) return refuse("FORBIDDEN", "Only the organizer can revoke invitations.");
     if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names are already drawn.");
     const invitation = await tx.invitation.findUniqueOrThrow({ where: { id: parsed.data.invitationId } });
-    if (invitation.status === "REVOKED") return { drawn: false };
+    if (invitation.status === "REVOKED") return { ready: false };
     if (invitation.status !== "PENDING") return refuse("CONFLICT", "That invitation has already been answered.");
     await tx.invitation.update({ where: { id: invitation.id }, data: { status: "REVOKED", respondedAt: new Date() } });
-    return { drawn: await maybeDraw(tx, group.id) };
+    return { ready: await isReadyToDraw(tx, group.id) };
   });
-  if (result.ok) await notifyIfDrawn(found.groupId, result.data.drawn);
+  if (result.ok) await notifyIfReady(found.groupId, result.data.ready);
   return result;
 }
 
@@ -219,7 +201,7 @@ export async function acceptInvitation(userId: string, input: unknown): Promise<
     const membership = await tx.membership.findUnique({ where: { groupId_userId: { groupId, userId } } });
 
     if (invitation.status === "ACCEPTED") {
-      if (invitation.userId === userId || membership) return { groupId, drawn: false };
+      if (invitation.userId === userId || membership) return { groupId, ready: false };
       return refuse("CONFLICT", "This invitation has already been used.");
     }
     if (invitation.status === "REVOKED") return refuse("NOT_FOUND", "This invitation was withdrawn by the organizer.");
@@ -231,13 +213,13 @@ export async function acceptInvitation(userId: string, input: unknown): Promise<
       where: { id: invitation.id },
       data: { status: "ACCEPTED", userId, respondedAt: new Date() },
     });
-    return { groupId, drawn: await maybeDraw(tx, groupId) };
+    return { groupId, ready: await isReadyToDraw(tx, groupId) };
   });
-  if (result.ok) await notifyIfDrawn(groupId, result.data.drawn);
+  if (result.ok) await notifyIfReady(groupId, result.data.ready);
   return result;
 }
 
-export async function declineInvitation(userId: string, input: unknown): Promise<ActionResult<DrawOutcomeDTO>> {
+export async function declineInvitation(userId: string, input: unknown): Promise<ActionResult<ReadyOutcomeDTO>> {
   const parsed = tokenSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
   const found = await db.invitation.findUnique({ where: { token: parsed.data.token }, select: { groupId: true } });
@@ -248,14 +230,14 @@ export async function declineInvitation(userId: string, input: unknown): Promise
     const group = await lockGroup(tx, found.groupId);
     if (!group) return refuse("NOT_FOUND", "This group no longer exists.");
     const invitation = await tx.invitation.findUniqueOrThrow({ where: { token: parsed.data.token } });
-    if (invitation.status === "DECLINED") return { drawn: false };
+    if (invitation.status === "DECLINED") return { ready: false };
     if (invitation.status === "ACCEPTED") return refuse("CONFLICT", "This invitation was already accepted.");
     if (invitation.status === "REVOKED") return refuse("NOT_FOUND", "This invitation was withdrawn by the organizer.");
     if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names were already drawn in this group.");
     await tx.invitation.update({ where: { id: invitation.id }, data: { status: "DECLINED", respondedAt: new Date() } });
-    return { drawn: await maybeDraw(tx, group.id) };
+    return { ready: await isReadyToDraw(tx, group.id) };
   });
-  if (result.ok) await notifyIfDrawn(found.groupId, result.data.drawn);
+  if (result.ok) await notifyIfReady(found.groupId, result.data.ready);
   return result;
 }
 

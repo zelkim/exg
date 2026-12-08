@@ -91,7 +91,7 @@ export function PendingInviteRow({
         title="Revoke invite?"
         message={
           <>
-            {invite.email} won’t be able to join with this invite. If everyone else is in, names are drawn right away.
+            {invite.email} won’t be able to join with this invite. If everyone else is in, you can draw names right after.
           </>
         }
         confirmLabel="Revoke invite"

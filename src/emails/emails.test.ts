@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitationEmail, magicLinkEmail, namesDrawnEmail, reminderEmail } from ".";
+import { groupReadyHostEmail, groupReadyMemberEmail, invitationEmail, magicLinkEmail, namesDrawnEmail, reminderEmail } from ".";
 
 describe("email templates", () => {
   it("render html and text with the action link", () => {
@@ -7,7 +7,10 @@ describe("email templates", () => {
     for (const email of [
       magicLinkEmail({ url }),
       invitationEmail({ url, inviterName: "sean", groupName: "Office", eventAt: new Date("2026-12-24T10:00:00Z"), budget: 1500 }),
-      namesDrawnEmail({ url, groupName: "Office" }),
+      namesDrawnEmail({ url, groupName: "Office", organizer: "sean" }),
+      namesDrawnEmail({ url, groupName: "Office", organizer: "sean", reshuffled: true }),
+      groupReadyHostEmail({ url, groupName: "Office", memberCount: 5 }),
+      groupReadyMemberEmail({ url, groupName: "Office", organizer: "sean" }),
       reminderEmail({ url, groupName: "Office", eventAt: new Date("2026-12-24T10:00:00Z"), drawn: true }),
     ]) {
       expect(email.subject.length).toBeGreaterThan(0);

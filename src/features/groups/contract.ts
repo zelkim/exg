@@ -6,6 +6,10 @@ export type GroupStatus = "GATHERING" | "DRAWN";
 /** The draw needs at least this many members (organizer included). */
 export const MIN_MEMBERS = 3;
 export const GROUP_NAME_MAX = 60;
+
+/** Everyone invited has answered and there are enough people: the organizer can draw names. */
+export const readyToDraw = (memberCount: number, pendingCount: number) =>
+  pendingCount === 0 && memberCount >= MIN_MEMBERS;
 /** Maximum invitees accepted in one request. */
 export const MAX_INVITES_PER_REQUEST = 30;
 

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { testOutbox } from "@/lib/email";
 import { createUser, createUsers } from "@/test/factories";
 import { resetDatabase } from "@/test/db";
+import { drawNames } from "@/features/draw/service";
 import { acceptInvitation } from "@/features/invitations/service";
 import { DEFAULT_GROUP_ICON } from "@/illustrations/groups/manifest";
 import { createGroup, deleteGroup, getGroupView, getHome, markRevealSeen, updateGroup } from "./service";
@@ -11,6 +12,7 @@ beforeEach(resetDatabase);
 
 const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
+/** A drawn group: the organizer plus n - 1 members who all accepted. */
 async function groupWithMembers(n: number) {
   const [owner, ...others] = await createUsers(n);
   const created = await createGroup(owner.id, { name: "Barkada", inviteEmails: others.map((u) => u.email) });
@@ -22,6 +24,9 @@ async function groupWithMembers(n: number) {
     const r = await acceptInvitation(u.id, { token: invite.token });
     if (!r.ok) throw new Error(r.error.message);
   }
+  // The organizer draws as soon as everyone is in.
+  const drawn = await drawNames(owner.id, { groupId });
+  if (!drawn.ok) throw new Error(drawn.error.message);
   return { owner, others, groupId };
 }
 

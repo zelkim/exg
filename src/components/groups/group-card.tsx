@@ -3,13 +3,16 @@ import { Icon } from "@/components/icon";
 import { AvatarStack } from "@/components/ui/avatar";
 import { GroupIcon } from "@/components/groups/group-icon";
 import { daysUntil, formatShortDate, people } from "@/components/format";
-import { MIN_MEMBERS, type GroupSummaryDTO } from "@/features/groups/contract";
+import { MIN_MEMBERS, readyToDraw, type GroupSummaryDTO } from "@/features/groups/contract";
 
 function statusLine(group: GroupSummaryDTO): string {
   if (group.status === "DRAWN") return "Names drawn";
+  if (readyToDraw(group.memberCount, group.pendingCount)) {
+    return group.isOwner ? "Everyone’s in. Time to draw!" : "Everyone’s in. Waiting for the draw";
+  }
   if (group.pendingCount > 0) return `Waiting on ${people(group.pendingCount)}`;
   const needed = MIN_MEMBERS - group.memberCount;
-  return needed > 0 ? `Needs ${needed} more ${needed === 1 ? "person" : "people"}` : "Drawing names…";
+  return `Needs ${needed} more ${needed === 1 ? "person" : "people"}`;
 }
 
 /**

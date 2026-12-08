@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { drawNames } from "@/features/draw/service";
 import { db } from "@/lib/db";
 import { testOutbox } from "@/lib/email";
 import { createUser, createUsers } from "@/test/factories";
@@ -82,6 +83,7 @@ describe("inviteToGroup", () => {
       error: { code: "FORBIDDEN" },
     });
     await acceptInvitation(b.id, { token: invitations[1].token });
+    await drawNames(owner.id, { groupId });
     expect(await inviteToGroup(owner.id, { groupId, emails: ["x@example.com"] })).toMatchObject({
       ok: false,
       error: { code: "GROUP_LOCKED" },
@@ -131,7 +133,7 @@ describe("acceptInvitation", () => {
     const { groupId, invitations } = await setup();
     const someone = await createUser({ email: "totally.different@example.com" });
     const result = await acceptInvitation(someone.id, { token: invitations[0].token });
-    expect(result).toEqual({ ok: true, data: { groupId, drawn: false } });
+    expect(result).toEqual({ ok: true, data: { groupId, ready: false } });
     const invite = await db.invitation.findUniqueOrThrow({ where: { id: invitations[0].id } });
     expect(invite).toMatchObject({ status: "ACCEPTED", userId: someone.id });
     expect(await db.membership.count({ where: { groupId, userId: someone.id } })).toBe(1);
@@ -141,7 +143,7 @@ describe("acceptInvitation", () => {
     const { groupId, invitations } = await setup();
     const [a, b] = await createUsers(2);
     await acceptInvitation(a.id, { token: invitations[0].token });
-    expect(await acceptInvitation(a.id, { token: invitations[0].token })).toEqual({ ok: true, data: { groupId, drawn: false } });
+    expect(await acceptInvitation(a.id, { token: invitations[0].token })).toEqual({ ok: true, data: { groupId, ready: false } });
     expect(await acceptInvitation(b.id, { token: invitations[0].token })).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
   });
 
@@ -158,7 +160,7 @@ describe("declineInvitation / revokeInvitation", () => {
   it("decline marks it declined", async () => {
     const { invitations } = await setup();
     const a = await createUser();
-    expect(await declineInvitation(a.id, { token: invitations[0].token })).toEqual({ ok: true, data: { drawn: false } });
+    expect(await declineInvitation(a.id, { token: invitations[0].token })).toEqual({ ok: true, data: { ready: false } });
     expect((await db.invitation.findUniqueOrThrow({ where: { id: invitations[0].id } })).status).toBe("DECLINED");
   });
 

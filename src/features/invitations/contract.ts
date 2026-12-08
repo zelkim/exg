@@ -35,8 +35,8 @@ export type InviteResultDTO = {
 
 /**
  * Accepting, declining and revoking can each clear the last pending invite.
- * When that happens (and the group has at least MIN_MEMBERS), names are drawn
- * in the same request and `drawn` is true.
+ * When that leaves the group with at least MIN_MEMBERS and nobody pending,
+ * `ready` is true: the organizer can draw names, and everyone is emailed.
  */
-export type DrawOutcomeDTO = { drawn: boolean };
-export type AcceptResultDTO = DrawOutcomeDTO & { groupId: string };
+export type ReadyOutcomeDTO = { ready: boolean };
+export type AcceptResultDTO = ReadyOutcomeDTO & { groupId: string };

@@ -19,7 +19,7 @@ export function invitationEmail(input: {
     paragraphs: [
       `${input.inviterName} wants you in their Secret Santa group.`,
       ...details,
-      "Names are drawn automatically once everyone has answered.",
+      "Once everyone has answered, the organizer draws names from the Santa hat and you’ll find out who you got.",
     ],
     action: { label: "See the invitation", url: input.url },
   });
