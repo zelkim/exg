@@ -17,6 +17,8 @@ export type ShoppingProduct = {
   productUrl: string | null;
   rating: number | null;
   reviews: number | null;
+  /** The listing's search snippet, as plain text. Absent from results cached before it was added. */
+  description?: string | null;
 };
 
 export type ProviderOptions = { sources: MarketplaceSource[]; fetch?: typeof fetch };

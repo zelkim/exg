@@ -30,6 +30,8 @@ import { spring } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { EditItemSheet } from "@/components/wishlist/edit-item-sheet";
+import { wishlistItemDetails } from "@/components/wishlist/item-details";
+import { ItemLightbox } from "@/components/wishlist/item-lightbox";
 import { ItemThumb } from "@/components/wishlist/item-thumb";
 import { ManualItemSheet } from "@/components/wishlist/manual-item-sheet";
 import { SearchSheet } from "@/components/wishlist/search-sheet";
@@ -43,8 +45,9 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 type PendingRemoval = { item: WishlistItemDTO; index: number };
 
 /**
- * Your wishlist: drag (or keyboard) to reorder, tap a row to edit its note,
- * add from store search or by hand, remove with a five-second undo.
+ * Your wishlist: drag (or keyboard) to reorder, tap a picture to see it full
+ * size with its details, tap a row to edit it, add from store search or by
+ * hand, remove with a five-second undo.
  */
 export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO[] }) {
   const router = useRouter();
@@ -53,6 +56,7 @@ export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"search" | "manual" | null>(null);
   const [editing, setEditing] = useState<WishlistItemDTO | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [removal, setRemoval] = useState<PendingRemoval | null>(null);
   const removalTimer = useRef<number | null>(null);
 
@@ -163,6 +167,7 @@ export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO
   };
 
   const full = items.length >= WISHLIST_MAX_ITEMS;
+  const viewingIndex = viewingId ? items.findIndex((i) => i.id === viewingId) : -1;
   const dndId = useId();
 
   return (
@@ -224,7 +229,13 @@ export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO
             <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
               <ol className="flex flex-col rounded-card bg-surface shadow-[var(--shadow-card)]">
                 {items.map((item, index) => (
-                  <SortableRow key={item.id} item={item} index={index} onOpen={() => setEditing(item)} />
+                  <SortableRow
+                    key={item.id}
+                    item={item}
+                    index={index}
+                    onOpen={() => setEditing(item)}
+                    onView={() => setViewingId(item.id)}
+                  />
                 ))}
               </ol>
             </SortableContext>
@@ -242,6 +253,29 @@ export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO
         remaining={WISHLIST_MAX_ITEMS - items.length}
       />
       <ManualItemSheet open={sheet === "manual"} onClose={() => setSheet(null)} onAdded={added} />
+      <ItemLightbox
+        content={
+          viewingIndex >= 0
+            ? wishlistItemDetails(items[viewingIndex], { owner: null, position: viewingIndex + 1, total: items.length })
+            : null
+        }
+        onClose={() => setViewingId(null)}
+        action={
+          viewingIndex >= 0 ? (
+            <Button
+              size="lg"
+              icon="pencil"
+              onClick={() => {
+                const item = items[viewingIndex];
+                setViewingId(null);
+                setEditing(item);
+              }}
+            >
+              Edit
+            </Button>
+          ) : null
+        }
+      />
       <EditItemSheet
         item={editing}
         onClose={() => setEditing(null)}
@@ -278,7 +312,17 @@ export function WishlistEditor({ initialItems }: { initialItems: WishlistItemDTO
   );
 }
 
-function SortableRow({ item, index, onOpen }: { item: WishlistItemDTO; index: number; onOpen: () => void }) {
+function SortableRow({
+  item,
+  index,
+  onOpen,
+  onView,
+}: {
+  item: WishlistItemDTO;
+  index: number;
+  onOpen: () => void;
+  onView: () => void;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
@@ -304,10 +348,17 @@ function SortableRow({ item, index, onOpen }: { item: WishlistItemDTO; index: nu
       </button>
       <button
         type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-3 text-left hover:bg-fill/50"
+        onClick={onView}
+        aria-label={`View ${item.title}`}
+        className="pressable shrink-0 rounded-xl py-3 pr-3"
       >
         <ItemThumb src={item.imageUrl} />
+      </button>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 pr-3 text-left hover:bg-fill/50"
+      >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 text-body text-ink">{item.title}</span>
           {details ? <span className="text-subhead text-ink-2">{details}</span> : null}

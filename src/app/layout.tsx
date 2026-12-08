@@ -11,7 +11,9 @@ const display = Young_Serif({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Secret Santa", template: "%s · Secret Santa" },
+  title: { default: "Monitoa", template: "%s · Monitoa" },
+  applicationName: "Monitoa",
+  appleWebApp: { title: "Monitoa" },
   description: "Draw names, share wishlists, and count down to opening day.",
 };
 

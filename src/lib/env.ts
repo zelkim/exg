@@ -24,7 +24,7 @@ export const env = {
     return read("RESEND_API_KEY");
   },
   get emailFrom() {
-    return read("EMAIL_FROM") ?? "Secret Santa <onboarding@resend.dev>";
+    return read("EMAIL_FROM") ?? "Monitoa <onboarding@resend.dev>";
   },
   get googleClientId() {
     return read("GOOGLE_CLIENT_ID");

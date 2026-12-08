@@ -149,6 +149,7 @@ describe("mapBraveResult", () => {
       productUrl: "https://www.lazada.com.ph/products/stanley-quencher-i5106569264.html",
       rating: null,
       reviews: null,
+      description: "Buy Stanley Quencher online. ₱2,790.50 with free shipping.",
     });
   });
 
@@ -215,6 +216,7 @@ describe("product clusters", () => {
         productUrl: "https://www.lazada.com.ph/products/pdp-i15690535174-s133919430020.html",
         rating: null,
         reviews: null,
+        description: null,
       },
       // A bare price on a Philippine marketplace is pesos.
       expect.objectContaining({ id: "lazada:396540567", price: 1180.65, thumbnailUrl: null }),

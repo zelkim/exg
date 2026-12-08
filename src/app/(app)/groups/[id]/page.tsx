@@ -135,9 +135,9 @@ function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
       recipient={group.recipient}
       revealSeen={group.revealSeen}
       wishlist={wishlist}
+      header={<Header group={group} now={now} eyebrow={`Names drawn ${formatShortDate(group.drawnAt)}`} />}
     >
       <div className="flex flex-col gap-8">
-        <Header group={group} now={now} eyebrow={`Names drawn ${formatShortDate(group.drawnAt)}`} />
         <RecipientCard recipient={group.recipient} />
         <section aria-labelledby="wishlist-heading" className="flex flex-col gap-2">
           <div className="flex items-end justify-between gap-3 px-1">

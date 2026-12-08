@@ -88,6 +88,13 @@ function thumbnailOf(raw: Raw): string | null {
   return thumbnail.src.startsWith("https://") ? thumbnail.src : null;
 }
 
+/** A search snippet worth showing: plain text, whitespace tidied, at most 400 characters. */
+function snippetOf(value: unknown): string | null {
+  const text = plainText(value).replace(/\s+/g, " ").trim();
+  if (text.length < 12) return null;
+  return text.length > 400 ? `${text.slice(0, 399).trimEnd()}…` : text;
+}
+
 const priced = (price: number | null) => ({ price, priceText: price === null ? null : formatPesoPrice(price) });
 
 /** Maps one entry of Brave's `web.results`. Null unless it is a product listing on a configured marketplace. */
@@ -107,6 +114,7 @@ export function mapBraveResult(raw: Raw, sources: readonly MarketplaceSource[]):
     thumbnailUrl: thumbnailOf(raw),
     productUrl: listing.url,
     ...structuredRating(raw),
+    description: snippetOf(raw.description),
   };
 }
 
@@ -142,6 +150,7 @@ export function mapProductCluster(raw: Raw, sources: readonly MarketplaceSource[
       productUrl: listing.url,
       rating: null,
       reviews: null,
+      description: snippetOf(item.description),
     });
   }
   return products;
@@ -165,6 +174,7 @@ export function mergeProducts(products: ShoppingProduct[]): ShoppingProduct[] {
     existing.thumbnailUrl ??= product.thumbnailUrl;
     existing.rating ??= product.rating;
     existing.reviews ??= product.reviews;
+    existing.description ??= product.description;
   }
   const merged = [...byId.values()];
   return [...merged.filter((p) => p.thumbnailUrl), ...merged.filter((p) => !p.thumbnailUrl)];

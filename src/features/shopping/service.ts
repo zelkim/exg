@@ -57,6 +57,7 @@ const toDTO = (p: ShoppingProduct): ShoppingResultDTO => ({
   productUrl: p.productUrl,
   rating: p.rating,
   reviews: p.reviews,
+  description: p.description ?? null,
 });
 
 export const searchLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });

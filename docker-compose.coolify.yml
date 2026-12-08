@@ -4,7 +4,7 @@
 # You set (Coolify > Environment Variables):
 #   DATABASE_URL            required
 #   RESEND_API_KEY          required for sign-in and invite emails
-#   EMAIL_FROM              required, e.g. "Secret Santa <santa@yourdomain.com>"
+#   EMAIL_FROM              required, e.g. "Monitoa <hello@yourdomain.com>"
 #   GOOGLE_CLIENT_ID        optional (hides the Google button when blank)
 #   GOOGLE_CLIENT_SECRET    optional
 #   BRAVE_API_KEY           required for live Shopee and Lazada search (Brave Search API)

@@ -28,7 +28,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     <main className="flex flex-1 flex-col justify-center gap-8 pt-[calc(var(--safe-top)+32px)] pb-[calc(var(--safe-bottom)+32px)]">
       <div className="flex flex-col items-center gap-4 text-center">
         <Illustration name="sign-in-hero" className="aspect-[4/3] w-60 text-ink-3" />
-        <h1 className="font-display text-display text-ink">{joining ? "Sign in to join" : "Secret Santa"}</h1>
+        <h1 className="font-display text-display text-ink">{joining ? "Sign in to join" : "Monitoa"}</h1>
         <p className="max-w-[32ch] text-body text-ink-2">
           {joining
             ? "Sign in to accept your invite. You’ll set up a username next if you’re new."

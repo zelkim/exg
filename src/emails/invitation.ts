@@ -14,7 +14,7 @@ export function invitationEmail(input: {
 
   return renderEmail({
     subject: `${input.inviterName} invited you to ${input.groupName}`,
-    preheader: `Join ${input.groupName} for Secret Santa.`,
+    preheader: `Join ${input.groupName} on Monitoa.`,
     heading: `You're invited to ${input.groupName}`,
     paragraphs: [
       `${input.inviterName} wants you in their Secret Santa group.`,

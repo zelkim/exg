@@ -17,6 +17,8 @@ export type ShoppingResultDTO = {
   productUrl: string | null;
   rating: number | null;
   reviews: number | null;
+  /** The listing's search snippet, as plain text. Shown in the item details only. */
+  description: string | null;
 };
 
 export type ShoppingSearchResponse =

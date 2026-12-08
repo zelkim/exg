@@ -5,6 +5,8 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet } from "@/components/ui/sheet";
+import { searchResultDetails } from "@/components/wishlist/item-details";
+import { ItemLightbox } from "@/components/wishlist/item-lightbox";
 import { ItemThumb } from "@/components/wishlist/item-thumb";
 import { searchShopping } from "@/features/shopping/client";
 import {
@@ -21,10 +23,14 @@ type State =
   | { kind: "results"; query: string; results: ShoppingResultDTO[]; sample: boolean }
   | { kind: "error"; query: string; message: string };
 
+type AddStatus = { status: "idle" | "adding" | "added"; error: string | null };
+const IDLE: AddStatus = { status: "idle", error: null };
+
 /**
  * Shopee and Lazada (Philippines) search. It runs when the search is
  * submitted, not while typing: every search is a paid request, and half-typed
- * queries would each be charged.
+ * queries would each be charged. Tapping a result opens it full size with its
+ * details; adding from there returns to the results.
  */
 export function SearchSheet({
   open,
@@ -39,6 +45,8 @@ export function SearchSheet({
 }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
+  const [adds, setAdds] = useState<Record<string, AddStatus>>({});
+  const [viewing, setViewing] = useState<ShoppingResultDTO | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
 
@@ -47,6 +55,18 @@ export function SearchSheet({
 
   const trimmed = query.trim();
   const canSearch = trimmed.length >= SHOPPING_QUERY_MIN;
+
+  async function add(result: ShoppingResultDTO): Promise<boolean> {
+    setAdds((current) => ({ ...current, [result.token]: { status: "adding", error: null } }));
+    const response = await addWishlistItemFromSearch({ resultToken: result.token });
+    if (!response.ok) {
+      setAdds((current) => ({ ...current, [result.token]: { status: "idle", error: response.error.message } }));
+      return false;
+    }
+    setAdds((current) => ({ ...current, [result.token]: { status: "added", error: null } }));
+    onAdded(response.data);
+    return true;
+  }
 
   async function search(q: string) {
     request.current?.abort();
@@ -67,6 +87,7 @@ export function SearchSheet({
     request.current?.abort();
     setQuery("");
     setState({ kind: "idle" });
+    setViewing(null);
   }
 
   function close() {
@@ -181,57 +202,101 @@ export function SearchSheet({
             </p>
             <ul className="flex flex-col [&>li+li]:border-t [&>li+li]:border-separator">
               {state.results.map((result) => (
-                <ResultRow key={result.token} result={result} onAdded={onAdded} disabled={remaining <= 0} />
+                <ResultRow
+                  key={result.token}
+                  result={result}
+                  add={adds[result.token] ?? IDLE}
+                  onAdd={() => void add(result)}
+                  onView={() => setViewing(result)}
+                  disabled={remaining <= 0}
+                />
               ))}
             </ul>
           </div>
         ) : null}
       </div>
+
+      <ItemLightbox
+        content={viewing ? searchResultDetails(viewing, { sample: state.kind === "results" && state.sample }) : null}
+        onClose={() => setViewing(null)}
+        action={
+          viewing ? (
+            <LightboxAdd
+              add={adds[viewing.token] ?? IDLE}
+              disabled={remaining <= 0}
+              onAdd={async () => {
+                // Back to the results once it is on the list.
+                if (await add(viewing)) setViewing(null);
+              }}
+            />
+          ) : null
+        }
+      />
     </Sheet>
+  );
+}
+
+function LightboxAdd({ add, disabled, onAdd }: { add: AddStatus; disabled: boolean; onAdd: () => void }) {
+  if (add.status === "added") {
+    return (
+      <p className="inline-flex min-h-[50px] items-center justify-center gap-1.5 text-headline text-accent">
+        <Icon name="check" className="size-5" />
+        On your wishlist
+      </p>
+    );
+  }
+  return (
+    <>
+      <Button size="lg" icon="plus" onClick={onAdd} pending={add.status === "adding"} pendingLabel="Adding…" disabled={disabled}>
+        Add to wishlist
+      </Button>
+      {add.error ? (
+        <p role="alert" className="text-center text-footnote text-danger">
+          {add.error}
+        </p>
+      ) : disabled ? (
+        <p className="text-center text-footnote text-ink-2">Your list is full. Remove something to add this.</p>
+      ) : null}
+    </>
   );
 }
 
 function ResultRow({
   result,
-  onAdded,
+  add,
+  onAdd,
+  onView,
   disabled,
 }: {
   result: ShoppingResultDTO;
-  onAdded: (item: WishlistItemDTO) => void;
+  add: AddStatus;
+  onAdd: () => void;
+  onView: () => void;
   disabled: boolean;
 }) {
-  const [status, setStatus] = useState<"idle" | "adding" | "added">("idle");
-  const [error, setError] = useState<string | null>(null);
-
-  async function add() {
-    setStatus("adding");
-    setError(null);
-    const response = await addWishlistItemFromSearch({ resultToken: result.token });
-    if (!response.ok) {
-      setStatus("idle");
-      setError(response.error.message);
-      return;
-    }
-    setStatus("added");
-    onAdded(response.data);
-  }
-
   const facts = [result.priceText, result.merchant].filter(Boolean).join(" · ");
 
   return (
     <li className="flex flex-col gap-1 py-3">
       <div className="flex items-start gap-3">
-        <ItemThumb src={result.thumbnailUrl} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="line-clamp-2 text-body text-ink">{result.title}</p>
-          {facts ? <p className="text-subhead text-ink-2">{facts}</p> : null}
-          {result.rating ? (
-            <p className="text-footnote text-ink-2">
-              {result.rating.toFixed(1)} out of 5{result.reviews ? ` · ${result.reviews.toLocaleString()} reviews` : ""}
-            </p>
-          ) : null}
-        </div>
-        {status === "added" ? (
+        <button
+          type="button"
+          onClick={onView}
+          aria-label={`${result.title}. View picture and details`}
+          className="pressable -m-1 flex min-w-0 flex-1 items-start gap-3 rounded-xl p-1 text-left hover:bg-fill/50"
+        >
+          <ItemThumb src={result.thumbnailUrl} size="lg" />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="line-clamp-2 text-body text-ink">{result.title}</span>
+            {facts ? <span className="text-subhead text-ink-2">{facts}</span> : null}
+            {result.rating ? (
+              <span className="text-footnote text-ink-2">
+                {result.rating.toFixed(1)} out of 5{result.reviews ? ` · ${result.reviews.toLocaleString()} reviews` : ""}
+              </span>
+            ) : null}
+          </span>
+        </button>
+        {add.status === "added" ? (
           <span className="inline-flex min-h-11 shrink-0 items-center gap-1 px-2 text-subhead font-semibold text-accent">
             <Icon name="check" className="size-4" />
             Added
@@ -240,8 +305,8 @@ function ResultRow({
           <Button
             variant="secondary"
             className="shrink-0 px-3"
-            onClick={add}
-            pending={status === "adding"}
+            onClick={onAdd}
+            pending={add.status === "adding"}
             pendingLabel="Adding…"
             disabled={disabled}
             aria-label={`Add ${result.title} to your wishlist`}
@@ -250,9 +315,9 @@ function ResultRow({
           </Button>
         )}
       </div>
-      {error ? (
+      {add.error ? (
         <p role="alert" className="pl-[92px] text-footnote text-danger">
-          {error}
+          {add.error}
         </p>
       ) : null}
     </li>

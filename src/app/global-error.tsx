@@ -7,7 +7,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
   return (
     <html lang="en">
       <body>
-        <title>Something went wrong · Secret Santa</title>
+        <title>Something went wrong · Monitoa</title>
         <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col items-center justify-center gap-4 px-5 text-center">
           <h1 className="text-title font-semibold text-ink">Something went wrong</h1>
           <p className="text-body text-ink-2">The app didn’t load. Check your connection and try again.</p>
