@@ -1,4 +1,4 @@
-import { resolveStoreUrl, verifyResultToken } from "@/features/shopping/service";
+import { verifyResultToken } from "@/features/shopping/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import type { WishlistItem } from "@/generated/prisma/client";
 import { db, type Tx } from "@/lib/db";
@@ -78,15 +78,11 @@ export async function addWishlistItemFromSearch(
 
   if ((await db.wishlistItem.count({ where: { userId } })) >= WISHLIST_MAX_ITEMS) return FULL();
 
-  // Both done before the insert so the row is written once. Neither can fail the
-  // add: no image, or Google's link instead of the store's.
-  const [imageKey, url] = await Promise.all([
-    copyThumbnail(product.thumbnailUrl, deps.fetch),
-    resolveStoreUrl(product, { fetch: deps.fetch }),
-  ]);
+  // Copied before the insert so the row is written once; failure just means no image.
+  const imageKey = await copyThumbnail(product.thumbnailUrl, deps.fetch);
   const item = await append(userId, {
     title: product.title.slice(0, 140),
-    url,
+    url: product.productUrl,
     price: product.price,
     imageKey,
     source: "SHOPPING",

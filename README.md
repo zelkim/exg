@@ -1,6 +1,6 @@
 # Secret Santa
 
-Draw names with friends, share wishlists from Google Shopping, and count down to opening day.
+Draw names with friends, share wishlists from Shopee and Lazada, and count down to opening day.
 
 Next.js 16 · Postgres + Prisma · Better Auth (Google and magic link) · SeaweedFS for images.
 
@@ -21,11 +21,13 @@ No keys are needed locally:
 | --- | --- |
 | `RESEND_API_KEY` | Emails, including sign-in links, are printed to the server console |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google button is hidden |
-| `SERPER_API_KEY` | Shopping search returns sample results |
+| `BRAVE_API_KEY` | Shopping search returns sample results |
 
 Add real values to `.env` to switch each one on.
 
-Serper credits: a search costs 2 credits and runs only when it is submitted. Results are kept in Postgres for 24 hours per query, so a repeat search by anyone is free. Adding a result to a wishlist spends 1 more credit looking for the product's page on the store's own site; when none is found the item links to Google's page for it.
+Search covers Shopee and Lazada in the Philippines through the Brave Search API. Brave is a web index, so a price is whatever the listing showed when it was last crawled, and some results have none. Sale prices and vouchers are not available this way, so the price shown is often higher than what the buyer pays; the search sheet says so. Each uncached search is two paid Brave requests (one across both marketplaces, one for Lazada listings only) and runs only when it is submitted; results are kept in Postgres for a day (`SEARCH_CACHE_TTL_SECONDS`), so a repeat search by anyone is free.
+
+`pnpm search:coverage` runs ten sample searches against Brave (ten paid requests) and prints, per marketplace, how many listings came back and how many had a picture and a price.
 
 ### Demo data
 
@@ -47,7 +49,7 @@ Other commands:
 
 1. Create a Postgres database in Coolify and copy its connection URL. To use the internal URL, the app must share the database's network: after step 2, turn on **Advanced > Connect to Predefined Network**. Otherwise make the database public and use its public URL.
 2. Add a new resource from this repository with the **Docker Compose** build pack and set the compose file to `docker-compose.coolify.yml`.
-3. Set the environment variables: `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `SERPER_API_KEY`, and optionally `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+3. Set the environment variables: `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `BRAVE_API_KEY`, and optionally `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 4. Assign a domain to the `app` service and deploy.
 
 Coolify generates the auth secret and the storage credentials. SeaweedFS runs alongside the app on an internal network with its own volume; images are served through the app, so it needs no domain. Migrations run each time the container starts.

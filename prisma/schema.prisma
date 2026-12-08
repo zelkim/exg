@@ -198,8 +198,8 @@ model WishlistItem {
   @@index([userId, position])
 }
 
-/// Google Shopping results by normalised query, so repeat searches cost no
-/// Serper credits. Rows older than the service's TTL are ignored and pruned.
+/// Search results by provider and normalised query, so repeat searches make
+/// no paid provider call. Rows older than the service's TTL are ignored and pruned.
 model ShoppingSearchCache {
   query     String   @id
   results   Json

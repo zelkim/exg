@@ -35,8 +35,13 @@ export const env = {
   get googleEnabled() {
     return Boolean(this.googleClientId && this.googleClientSecret);
   },
-  get serperApiKey() {
-    return read("SERPER_API_KEY");
+  get braveApiKey() {
+    return read("BRAVE_API_KEY");
+  },
+  /** How long a search's results are reused. Default one day. */
+  get searchCacheTtlMs() {
+    const seconds = Number(read("SEARCH_CACHE_TTL_SECONDS"));
+    return (Number.isFinite(seconds) && seconds > 0 ? seconds : 24 * 60 * 60) * 1000;
   },
   s3: {
     get endpoint() {

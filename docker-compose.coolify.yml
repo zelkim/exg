@@ -7,7 +7,7 @@
 #   EMAIL_FROM              required, e.g. "Secret Santa <santa@yourdomain.com>"
 #   GOOGLE_CLIENT_ID        optional (hides the Google button when blank)
 #   GOOGLE_CLIENT_SECRET    optional
-#   SERPER_API_KEY          required for live Google Shopping search (serper.dev)
+#   BRAVE_API_KEY           required for live Shopee and Lazada search (Brave Search API)
 #
 # Coolify generates everything else (the SERVICE_* variables below).
 services:
@@ -31,7 +31,7 @@ services:
       - EMAIL_FROM=${EMAIL_FROM}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
-      - SERPER_API_KEY=${SERPER_API_KEY}
+      - BRAVE_API_KEY=${BRAVE_API_KEY}
     depends_on:
       seaweedfs:
         condition: service_healthy

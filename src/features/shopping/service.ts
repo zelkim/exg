@@ -2,16 +2,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { createRateLimiter } from "@/lib/rate-limit";
-import {
-  SerpError,
-  findStorePage,
-  googleShoppingUrl,
-  sampleShoppingResults,
-  searchGoogleShopping,
-  type ShoppingProduct,
-} from "@/lib/serper";
+import { createBraveProvider, sanitiseQuery } from "@/lib/shopping/brave";
+import { ALL_SOURCES } from "@/lib/shopping/marketplaces";
+import { sampleShoppingResults } from "@/lib/shopping/samples";
+import { SearchError, type SearchProvider, type ShoppingProduct } from "@/lib/shopping/types";
 import { signPayload, verifyPayload } from "@/lib/signing";
-import type { ShoppingResultDTO, ShoppingSearchResponse } from "./contract";
+import { SHOPPING_QUERY_MIN, type ShoppingResultDTO, type ShoppingSearchResponse } from "./contract";
 import { searchQuerySchema } from "./schema";
 
 const TOKEN_PURPOSE = "shopping-result:v1";
@@ -24,10 +20,11 @@ type TokenPayload = SignedProduct & { iat: number };
 
 /**
  * The token is the only thing addWishlistItemFromSearch accepts. It is an
- * HMAC-signed copy of the product data we got from Serper, so the client can
- * neither invent products nor point us at an arbitrary image URL to fetch.
+ * HMAC-signed copy of the product data we got from the search provider, so the
+ * client can neither invent products nor point us at an arbitrary image URL to
+ * fetch.
  */
-export function signResult(product: ShoppingProduct, now = Date.now()): string {
+export function signResult(product: SignedProduct, now = Date.now()): string {
   const payload: TokenPayload = {
     title: product.title,
     price: product.price,
@@ -64,11 +61,21 @@ const toDTO = (p: ShoppingProduct): ShoppingResultDTO => ({
 
 export const searchLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
-/** How long a query's results are reused before Serper is asked again. */
-export const SEARCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+/** How many results a search returns. */
+export const SEARCH_RESULT_LIMIT = 20;
 
-/** "  Lego   Flowers " and "lego flowers" are the same search. */
-export const searchCacheKey = (query: string) => query.trim().toLowerCase().replace(/\s+/g, " ");
+/** Null when no key is set, which means sample results. */
+function currentProvider(): SearchProvider | null {
+  const apiKey = env.braveApiKey;
+  return apiKey ? createBraveProvider({ apiKey }) : null;
+}
+
+/**
+ * "  Lego   Flowers " and "lego flowers" are the same search. The prefix names
+ * the provider, so switching providers never reuses another one's rows.
+ */
+export const searchCacheKey = (provider: string, query: string) =>
+  `${provider}:${query.trim().toLowerCase().replace(/\s+/g, " ")}`;
 
 /** Identical searches that overlap share one upstream call (per process). */
 const inFlight = new Map<string, Promise<ShoppingProduct[]>>();
@@ -81,7 +88,7 @@ async function saveToCache(key: string, products: ShoppingProduct[], now: number
       create: { query: key, results, fetchedAt: new Date(now) },
       update: { results, fetchedAt: new Date(now) },
     });
-    await db.shoppingSearchCache.deleteMany({ where: { fetchedAt: { lt: new Date(now - SEARCH_CACHE_TTL_MS) } } });
+    await db.shoppingSearchCache.deleteMany({ where: { fetchedAt: { lt: new Date(now - env.searchCacheTtlMs) } } });
   } catch (error) {
     // The search itself worked; a cache write must not turn it into a failure.
     console.error("[shopping] could not cache results", (error as Error).message);
@@ -89,17 +96,19 @@ async function saveToCache(key: string, products: ShoppingProduct[], now: number
 }
 
 /**
- * Serper charges per search, so results are kept in Postgres by normalised
- * query and reused by everyone for SEARCH_CACHE_TTL_MS. Failures are not cached.
+ * Every provider call is paid for, so results are kept in Postgres by
+ * normalised query and reused by everyone until they are env.searchCacheTtlMs
+ * old. Failures are not cached.
  */
-async function cachedSearch(query: string, apiKey: string, fetchImpl: typeof fetch | undefined, now: number) {
-  const key = searchCacheKey(query);
+async function cachedSearch(provider: SearchProvider, query: string, fetchImpl: typeof fetch | undefined, now: number) {
+  const key = searchCacheKey(provider.name, query);
   const hit = await db.shoppingSearchCache.findUnique({ where: { query: key } });
-  if (hit && now - hit.fetchedAt.getTime() < SEARCH_CACHE_TTL_MS) return hit.results as unknown as ShoppingProduct[];
+  if (hit && now - hit.fetchedAt.getTime() < env.searchCacheTtlMs) return hit.results as unknown as ShoppingProduct[];
 
   let pending = inFlight.get(key);
   if (!pending) {
-    pending = searchGoogleShopping(query, { apiKey, fetch: fetchImpl })
+    pending = provider
+      .search(query, { sources: ALL_SOURCES, fetch: fetchImpl })
       .then(async (products) => {
         await saveToCache(key, products, now);
         return products;
@@ -110,21 +119,6 @@ async function cachedSearch(query: string, apiKey: string, fetchImpl: typeof fet
   return pending;
 }
 
-/**
- * The link saved with a wishlist item. One web search (1 Serper credit) looks
- * for the product on the merchant's own site; otherwise it is Google's page
- * for the product. Never null, so every item added from search has a link.
- */
-export async function resolveStoreUrl(
-  product: Pick<SignedProduct, "title" | "merchant" | "productUrl">,
-  options: { fetch?: typeof fetch } = {},
-): Promise<string> {
-  const fallback = product.productUrl ?? googleShoppingUrl(product.title);
-  const apiKey = env.serperApiKey;
-  if (!apiKey) return fallback;
-  return (await findStorePage(product, { apiKey, fetch: options.fetch })) ?? fallback;
-}
-
 export async function searchShopping(
   userId: string,
   rawQuery: unknown,
@@ -132,21 +126,27 @@ export async function searchShopping(
 ): Promise<ShoppingSearchResponse> {
   const parsed = searchQuerySchema.safeParse(rawQuery);
   if (!parsed.success) return { ok: false, error: { code: "VALIDATION", message: parsed.error.issues[0].message } };
-  const query = parsed.data;
+  // Search operators are removed, so the query can only ever narrow the marketplaces.
+  const query = sanitiseQuery(parsed.data);
+  if (query.length < SHOPPING_QUERY_MIN) {
+    return { ok: false, error: { code: "VALIDATION", message: "Type the name of a product." } };
+  }
 
   if (!searchLimiter.take(userId)) {
     return { ok: false, error: { code: "RATE_LIMITED", message: "That's a lot of searching. Wait a moment and try again." } };
   }
 
-  const apiKey = env.serperApiKey;
-  if (!apiKey) return { ok: true, query, results: sampleShoppingResults(query).map(toDTO), sample: true };
+  const provider = currentProvider();
+  if (!provider) return { ok: true, query, results: sampleShoppingResults(query).map(toDTO), sample: true };
 
   try {
-    const products = await cachedSearch(query, apiKey, options.fetch, options.now ?? Date.now());
-    return { ok: true, query, results: products.map(toDTO), sample: false };
+    const products = await cachedSearch(provider, query, options.fetch, options.now ?? Date.now());
+    return { ok: true, query, results: products.slice(0, SEARCH_RESULT_LIMIT).map(toDTO), sample: false };
   } catch (error) {
-    if (!(error instanceof SerpError)) throw error;
+    if (!(error instanceof SearchError)) throw error;
     console.error("[shopping]", error.message);
-    return { ok: false, error: { code: "UPSTREAM", message: "Search is unavailable right now. Try again." } };
+    return error.rateLimited
+      ? { ok: false, error: { code: "RATE_LIMITED", message: "Search is busy right now. Try again in a minute." } }
+      : { ok: false, error: { code: "UPSTREAM", message: "Search is unavailable right now. Try again." } };
   }
 }

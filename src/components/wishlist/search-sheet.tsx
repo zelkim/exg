@@ -22,9 +22,9 @@ type State =
   | { kind: "error"; query: string; message: string };
 
 /**
- * Google Shopping (Philippines) search. It runs when the search is submitted,
- * not while typing: every search costs credits, and half-typed queries would
- * each be charged.
+ * Shopee and Lazada (Philippines) search. It runs when the search is
+ * submitted, not while typing: every search is a paid request, and half-typed
+ * queries would each be charged.
  */
 export function SearchSheet({
   open,
@@ -90,7 +90,7 @@ export function SearchSheet({
         >
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control bg-fill px-3 focus-within:ring-2 focus-within:ring-accent">
             <Icon name="search" className="size-5 shrink-0 text-ink-2" />
-            <span className="sr-only">Search Philippine stores</span>
+            <span className="sr-only">Search Shopee and Lazada</span>
             <input
               ref={inputRef}
               type="search"
@@ -125,7 +125,7 @@ export function SearchSheet({
       <div aria-live="polite" aria-busy={state.kind === "loading"}>
         {state.kind === "idle" ? (
           <p className="px-1 pt-6 text-center text-subhead text-ink-2">
-            Search Lazada, Shopee and other Philippine stores. Type what you’re after, then press Search.
+            Search Shopee and Lazada. Type what you’re after, then press Search.
           </p>
         ) : null}
 
@@ -156,7 +156,7 @@ export function SearchSheet({
 
         {state.kind === "results" && state.results.length === 0 ? (
           <div className="flex flex-col items-center gap-1 pt-6 text-center">
-            <p className="text-headline text-ink">No results for “{state.query}”</p>
+            <p className="text-headline text-ink">No listings found for “{state.query}”</p>
             <p className="text-subhead text-ink-2">Try fewer or more general words, or add it as your own item.</p>
           </div>
         ) : null}
@@ -169,6 +169,13 @@ export function SearchSheet({
                 connected yet, so these are examples. Adding one still works.
               </p>
             ) : null}
+            {state.sample ? null : (
+              <p className="rounded-control bg-fill px-3 py-2 text-footnote text-ink-2">
+                <strong className="font-semibold text-ink">Prices are a guide.</strong> They come from search
+                listings, which can’t show sale prices or vouchers and may be out of date. The real price is often
+                lower, so check the listing.
+              </p>
+            )}
             <p className="sr-only">
               {state.results.length} results for {state.query}
             </p>

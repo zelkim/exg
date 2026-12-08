@@ -2,7 +2,7 @@
 
 ## Context
 
-`/Users/sean/projects/exg` is an empty git repo (origin `zelkim/exg`, nothing committed). Build a Secret Santa web app from scratch: people sign in, form groups by email invite, keep one app-wide wishlist sourced from Google Shopping PH, and get an automatic, animated name draw the moment the last invitee accepts. It must run locally with one command and deploy on Coolify with only a `DATABASE_URL` plus third-party keys to supply.
+`/Users/sean/projects/exg` is an empty git repo (origin `zelkim/exg`, nothing committed). Build a Secret Santa web app from scratch: people sign in, form groups by email invite, keep one app-wide wishlist sourced from Shopee and Lazada PH, and get an automatic, animated name draw the moment the last invitee accepts. It must run locally with one command and deploy on Coolify with only a `DATABASE_URL` plus third-party keys to supply.
 
 Decisions confirmed with you:
 
@@ -17,7 +17,7 @@ Decisions confirmed with you:
 - Postgres 17 + Prisma 7
 - Better Auth: Google OAuth + magic link (Resend), Prisma adapter
 - SeaweedFS (S3 API) via `@aws-sdk/client-s3`; `sharp` for avatar resizing
-- Serper.dev shopping search, `gl=ph`, `hl=en` (switched from SerpApi after the plan was approved)
+- Brave Search API restricted to shopee.ph and lazada.com.ph (replaced SerpApi, then Serper, after the plan was approved)
 - Motion (`motion/react`) for springs and the reveal; `dnd-kit` for keyboard-accessible wishlist reordering
 - Zod for validation; Vitest for TDD (unit + integration against a dockerised test database)
 
@@ -35,7 +35,7 @@ No keys are needed to run locally:
 | --- | --- |
 | `RESEND_API_KEY` | Emails (magic links, invites) are printed to the server console |
 | `GOOGLE_CLIENT_ID/SECRET` | Google button hidden; magic link still works |
-| `SERPER_API_KEY` | Search returns labelled sample results from a fixture |
+| `BRAVE_API_KEY` | Search returns labelled sample results from a fixture |
 
 The S3 bucket is created on first use by the app, so there is no init step.
 
@@ -44,7 +44,7 @@ The S3 bucket is created on first use by the app, so there is no init step.
 - S3 credentials, `BETTER_AUTH_SECRET` and the app URL come from Coolify's generated `SERVICE_*` variables, so nothing to type.
 - Images are streamed through the app at `/api/images/[...key]`, so SeaweedFS needs no public domain.
 - The app container runs `prisma migrate deploy` on boot.
-- You supply: `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SERPER_API_KEY`.
+- You supply: `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BRAVE_API_KEY`.
 
 ## Data model (backend owns the final schema)
 
@@ -79,7 +79,7 @@ Bottom tab bar: **Groups · Wishlist · Profile**.
 | `/groups/[id]` first open after draw | The reveal: animated build-up, then recipient name, picture and wishlist |
 | `/groups/[id]` afterwards | Recipient card and wishlist, countdown, budget, members |
 | `/invite/[token]` | Accept or decline |
-| `/wishlist` | Ordered list with drag reorder, Google Shopping search sheet, manual add, edit, delete |
+| `/wishlist` | Ordered list with drag reorder, Shopee and Lazada search sheet, manual add, edit, delete |
 | `/profile` | Username, picture, sign out |
 
 ## Design direction
@@ -120,9 +120,9 @@ Nothing is committed or pushed unless you ask.
 - `pnpm test`: unit tests for the draw (no self-assignment, one receiver each, across many random runs and sizes 3–50) and integration tests for invite accept/decline/revoke triggering exactly one draw, including two simultaneous accepts.
 - `pnpm typecheck`, `pnpm lint`, `pnpm build`.
 - Drive the real app in the browser pane with three test users (magic links read from the dev server log): create a group, invite two, confirm the waiting screen names who is pending, accept both, confirm the draw fires on the last accept, watch the reveal once and confirm it doesn't replay, check that each user sees only their own recipient.
-- Wishlist: search (fixture, and live if you add `SERPER_API_KEY`), add, manual add, reorder by drag and by keyboard, confirm the giver sees the new order.
+- Wishlist: search (fixture, and live if you add `BRAVE_API_KEY`), add, manual add, reorder by drag and by keyboard, confirm the giver sees the new order.
 - Avatar upload round-trips through SeaweedFS and renders via `/api/images/…`.
 - Light and dark, 375px and desktop widths, reduced motion, keyboard-only pass.
 - `docker compose -f docker-compose.coolify.yml build` succeeds and the app container boots against the local Postgres.
 
-Not verifiable here without your keys: real Google sign-in, real Resend delivery, live Serper results, and the actual Coolify deploy.
+Not verifiable here without your keys: real Google sign-in, real Resend delivery, live Brave results, and the actual Coolify deploy.

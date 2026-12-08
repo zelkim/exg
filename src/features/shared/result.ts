@@ -12,7 +12,7 @@ export type ErrorCode =
   /** The group has already drawn names; membership and invites are frozen. */
   | "GROUP_LOCKED"
   | "RATE_LIMITED"
-  /** A third-party service (Serper, Resend, storage) failed. */
+  /** A third-party service (search, Resend, storage) failed. */
   | "UPSTREAM"
   | "UNKNOWN";
 

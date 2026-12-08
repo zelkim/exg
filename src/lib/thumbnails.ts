@@ -3,12 +3,12 @@ import { PHOTO_VARIANT, storeImage } from "./images";
 export const THUMBNAIL_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * Hosts Google Shopping thumbnails are actually served from (Google's
- * encrypted-tbn*.gstatic.com and *.googleusercontent.com image CDNs). We only ever fetch a URL that came out
- * of a server-signed search token, but this list keeps the server from being
- * used to fetch arbitrary or internal addresses even if that ever changes.
+ * Where search thumbnails are served from: Brave's image proxy, which hosts a
+ * copy of each result's picture. We only ever fetch a URL that came out of a
+ * server-signed search token, but this list keeps the server from being used to
+ * fetch arbitrary or internal addresses even if that ever changes.
  */
-const ALLOWED_HOST_SUFFIXES = ["gstatic.com", "googleusercontent.com", "ggpht.com"];
+const ALLOWED_HOST_SUFFIXES = ["imgs.search.brave.com"];
 
 export function isAllowedThumbnailUrl(value: string): boolean {
   let url: URL;
@@ -43,8 +43,8 @@ async function readCapped(response: Response, max: number): Promise<Buffer | nul
 }
 
 /**
- * Copies a remote product thumbnail into our bucket so saved items survive
- * Google's expiring URLs. Returns the new key, or null on any failure.
+ * Copies a remote product thumbnail into our bucket so saved items do not
+ * depend on the search provider's image host. Returns the new key, or null on any failure.
  */
 export async function copyThumbnail(url: string | null, fetchImpl: typeof fetch = fetch): Promise<string | null> {
   if (!url || !isAllowedThumbnailUrl(url)) return null;

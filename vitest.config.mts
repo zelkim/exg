@@ -23,7 +23,7 @@ export default defineConfig({
       // Tests must never touch the dev database.
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://exg:exg@localhost:5440/exg_test",
       // A real key in .env must never spend credits from a test; tests stub their own.
-      SERPER_API_KEY: "",
+      BRAVE_API_KEY: "",
     },
   },
 });

@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { getObject } from "@/lib/s3";
-import type { ShoppingProduct } from "@/lib/serper";
+import type { ShoppingProduct } from "@/lib/shopping/types";
 import { createUser } from "@/test/factories";
 import { resetDatabase } from "@/test/db";
 import { signResult } from "@/features/shopping/service";
@@ -23,12 +23,13 @@ afterEach(() => {
 });
 
 const product = (overrides: Partial<ShoppingProduct> = {}): ShoppingProduct => ({
+  id: "shopee:1.2",
   title: "Tumbler",
   price: 2790.5,
   priceText: "₱2,790.50",
   merchant: "Shopee",
-  thumbnailUrl: "https://encrypted-tbn0.gstatic.com/shopping?q=tbn:abc",
-  productUrl: "https://www.google.com/shopping/product/2",
+  thumbnailUrl: "https://imgs.search.brave.com/abc/rs:fit:500:0/xyz",
+  productUrl: "https://shopee.ph/Tumbler-i.1.2",
   rating: 4.8,
   reviews: 960,
   ...overrides,
@@ -56,34 +57,19 @@ describe("addWishlistItemFromSearch", () => {
       title: "Tumbler",
       price: 2790.5,
       merchant: "Shopee",
-      url: "https://www.google.com/shopping/product/2",
+      url: "https://shopee.ph/Tumbler-i.1.2",
       note: "Pink",
       source: "SHOPPING",
       imageUrl: expect.stringMatching(/^\/api\/images\/wishlist\/[a-f0-9]{32}\.webp$/),
     });
-    expect(fetchMock).toHaveBeenCalledWith("https://encrypted-tbn0.gstatic.com/shopping?q=tbn:abc", expect.objectContaining({ redirect: "error" }));
+    expect(fetchMock).toHaveBeenCalledWith("https://imgs.search.brave.com/abc/rs:fit:500:0/xyz", expect.objectContaining({ redirect: "error" }));
     const stored = await getObject(result.data.imageUrl!.replace("/api/images/", ""));
     expect(stored).not.toBeNull();
   });
 
-  it("saves the store's own page as the link when a web search finds it", async () => {
-    vi.stubEnv("SERPER_API_KEY", "test-key");
-    const me = await createUser();
-    const png = await pngBytes();
-    const fetchMock = vi.fn(async (url: string) =>
-      url === "https://google.serper.dev/search"
-        ? Response.json({ organic: [{ link: "https://shopee.ph/search?keyword=tumbler" }, { link: "https://shopee.ph/Tumbler-i.1.2" }] })
-        : new Response(new Uint8Array(png), { headers: { "content-type": "image/png" } }),
-    ) as unknown as typeof fetch;
-    const result = await addWishlistItemFromSearch(me.id, { resultToken: signResult(product()) }, { fetch: fetchMock });
-    if (!result.ok) throw new Error(result.error.message);
-    expect(result.data.url).toBe("https://shopee.ph/Tumbler-i.1.2");
-    expect(result.data.imageUrl).toMatch(/^\/api\/images\/wishlist\//);
-  });
-
   it("never fetches thumbnails from hosts outside the allowlist", async () => {
     const me = await createUser();
-    for (const thumbnailUrl of ["http://encrypted-tbn0.gstatic.com/x", "https://evil.example.com/x.png", "https://169.254.169.254/latest", "https://gstatic.com.evil.io/x"]) {
+    for (const thumbnailUrl of ["http://imgs.search.brave.com/x", "https://evil.example.com/x.png", "https://169.254.169.254/latest", "https://imgs.search.brave.com.evil.io/x", "https://search.brave.com/x", "https://encrypted-tbn0.gstatic.com/x"]) {
       const fetchMock = imageFetch(await pngBytes());
       const result = await addWishlistItemFromSearch(me.id, { resultToken: signResult(product({ thumbnailUrl })) }, { fetch: fetchMock });
       expect(result).toMatchObject({ ok: true, data: { imageUrl: null } });
