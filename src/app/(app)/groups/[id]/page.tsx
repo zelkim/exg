@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { Illustration } from "@/components/illustration";
@@ -11,7 +12,8 @@ import { GroupMeta } from "@/components/groups/group-meta";
 import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
 import { MemberList } from "@/components/groups/member-list";
 import { PendingInviteRow } from "@/components/groups/pending-invite-row";
-import { RecipientCard } from "@/components/groups/recipient-card";
+import { HIDE_RECIPIENT_COOKIE } from "@/components/groups/hide-recipient-cookie";
+import { HideableRecipient } from "@/components/groups/hideable-recipient";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { PageHeader } from "@/components/shell/page-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -29,13 +31,13 @@ export async function generateMetadata({ params }: PageProps<"/groups/[id]">): P
 
 export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
   const { id } = await params;
-  const [me, group] = await Promise.all([requireOnboardedUser(`/groups/${id}`), getGroupView(id)]);
+  const [me, group, cookieStore] = await Promise.all([requireOnboardedUser(`/groups/${id}`), getGroupView(id), cookies()]);
   if (!group) notFound();
   const now = requestTime();
   return group.status === "GATHERING" ? (
     <Gathering group={group} now={now} myEmail={me.email} />
   ) : (
-    <Drawn group={group} now={now} />
+    <Drawn group={group} now={now} recipientHidden={cookieStore.has(HIDE_RECIPIENT_COOKIE)} />
   );
 }
 
@@ -132,7 +134,7 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
   );
 }
 
-function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
+function Drawn({ group, now, recipientHidden }: { group: DrawnGroupDTO; now: number; recipientHidden: boolean }) {
   const wishlist = <RecipientWishlist name={group.recipient.username} items={group.recipientWishlist} />;
   return (
     <DrawnGroup
@@ -147,18 +149,23 @@ function Drawn({ group, now }: { group: DrawnGroupDTO; now: number }) {
       header={<Header group={group} now={now} eyebrow={`Names drawn ${formatShortDate(group.drawnAt)}`} />}
     >
       <div className="flex flex-col gap-8">
-        <RecipientCard recipient={group.recipient} />
-        <section aria-labelledby="wishlist-heading" className="flex flex-col gap-2">
-          <div className="flex items-end justify-between gap-3 px-1">
-            <h2 id="wishlist-heading" className="text-footnote font-semibold tracking-wide text-ink-2 uppercase">
-              {group.recipient.username}’s wishlist
-            </h2>
-            {group.recipientWishlist.length > 1 ? (
-              <span className="text-footnote text-ink-2">Most wanted first</span>
-            ) : null}
-          </div>
-          {wishlist}
-        </section>
+        <HideableRecipient
+          recipient={group.recipient}
+          initialHidden={recipientHidden}
+          wishlist={
+            <section aria-labelledby="wishlist-heading" className="flex flex-col gap-2">
+              <div className="flex items-end justify-between gap-3 px-1">
+                <h2 id="wishlist-heading" className="text-footnote font-semibold tracking-wide text-ink-2 uppercase">
+                  {group.recipient.username}’s wishlist
+                </h2>
+                {group.recipientWishlist.length > 1 ? (
+                  <span className="text-footnote text-ink-2">Most wanted first</span>
+                ) : null}
+              </div>
+              {wishlist}
+            </section>
+          }
+        />
         <MemberList members={group.members} title="In this group" showJoined={false} />
         {group.isOwner ? <ReshuffleButton groupId={group.id} /> : null}
       </div>

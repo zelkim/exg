@@ -12,6 +12,8 @@ import { ClockIcon } from "./clock";
 import { CloseIcon } from "./close";
 import { DragHandleIcon } from "./drag-handle";
 import { EllipsisIcon } from "./ellipsis";
+import { EyeIcon } from "./eye";
+import { EyeOffIcon } from "./eye-off";
 import { GiftIcon } from "./gift";
 import { LinkIcon } from "./link";
 import { MailIcon } from "./mail";
@@ -44,6 +46,8 @@ export const icons: Record<string, IconComponent> = {
   "close": CloseIcon,
   "drag-handle": DragHandleIcon,
   "ellipsis": EllipsisIcon,
+  "eye": EyeIcon,
+  "eye-off": EyeOffIcon,
   "gift": GiftIcon,
   "link": LinkIcon,
   "mail": MailIcon,
