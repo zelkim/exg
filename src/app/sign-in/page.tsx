@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { FeatureList } from "@/components/auth/feature-list";
 import { SignInForm } from "@/components/auth/sign-in-form";
 import { safeReturnTo } from "@/components/format";
 import { Illustration } from "@/components/illustration";
@@ -25,22 +26,26 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   const joining = returnTo.startsWith("/invite/");
 
   return (
-    <main className="flex flex-1 flex-col justify-center gap-8 pt-[calc(var(--safe-top)+32px)] pb-[calc(var(--safe-bottom)+32px)]">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <Illustration name="sign-in-hero" className="aspect-[4/3] w-60 text-ink-3" />
-        <h1 className="font-display text-display text-ink">{joining ? "Sign in to join" : "Monitoa"}</h1>
-        <p className="max-w-[32ch] text-body text-ink-2">
-          {joining
-            ? "Sign in to accept your invite. You’ll set up a username next if you’re new."
-            : "Join your group, fill in your wishlist, and find out who you’re giving to."}
-        </p>
+    <main className="flex flex-1 flex-col pb-[calc(var(--safe-bottom)+32px)]">
+      {/* The sign-in itself fills the first screen, unchanged; the feature notes wait below it. */}
+      <div className="flex min-h-svh flex-col justify-center gap-8 pt-[calc(var(--safe-top)+32px)] pb-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Illustration name="sign-in-hero" className="aspect-[4/3] w-60 text-ink-3" />
+          <h1 className="font-display text-display text-ink">{joining ? "Sign in to join" : "Monitoa"}</h1>
+          <p className="max-w-[32ch] text-body text-ink-2">
+            {joining
+              ? "Sign in to accept your invite. You’ll set up a username next if you’re new."
+              : "Join your group, fill in your wishlist, and find out who you’re giving to."}
+          </p>
+        </div>
+        {linkError ? <InlineMessage>{linkError}</InlineMessage> : null}
+        <SignInForm
+          returnTo={returnTo}
+          googleEnabled={options.googleEnabled}
+          emailsPrintedToConsole={options.emailsPrintedToConsole}
+        />
       </div>
-      {linkError ? <InlineMessage>{linkError}</InlineMessage> : null}
-      <SignInForm
-        returnTo={returnTo}
-        googleEnabled={options.googleEnabled}
-        emailsPrintedToConsole={options.emailsPrintedToConsole}
-      />
+      <FeatureList />
     </main>
   );
 }
