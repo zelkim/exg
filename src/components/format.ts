@@ -1,7 +1,5 @@
+import { TIME_ZONE } from "@/features/shared/time";
 import type { IsoDateTime, Pesos } from "@/features/shared/types";
-
-/** Everyone using the app is in the Philippines; format dates there so server and browser agree. */
-const TIME_ZONE = "Asia/Manila";
 
 const pesoFormat = new Intl.NumberFormat("en-PH", {
   style: "currency",

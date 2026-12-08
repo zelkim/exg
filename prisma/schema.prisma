@@ -29,12 +29,12 @@ model User {
 
   sessions      Session[]
   accounts      Account[]
-  ownedGroups   Group[]         @relation("GroupOwner")
+  ownedGroups   Group[]        @relation("GroupOwner")
   memberships   Membership[]
-  invitesSent   Invitation[]    @relation("InvitedBy")
-  invitesTaken  Invitation[]    @relation("InviteAcceptedBy")
-  gives         Assignment[]    @relation("Giver")
-  receives      Assignment[]    @relation("Receiver")
+  invitesSent   Invitation[]   @relation("InvitedBy")
+  invitesTaken  Invitation[]   @relation("InviteAcceptedBy")
+  gives         Assignment[]   @relation("Giver")
+  receives      Assignment[]   @relation("Receiver")
   wishlistItems WishlistItem[]
   emailLogs     EmailLog[]
 }
@@ -124,10 +124,11 @@ model Group {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  memberships Membership[]
-  invitations Invitation[]
-  assignments Assignment[]
-  emailLogs   EmailLog[]
+  memberships  Membership[]
+  invitations  Invitation[]
+  assignments  Assignment[]
+  emailLogs    EmailLog[]
+  presentation Presentation?
 
   @@index([ownerId])
   @@index([status, eventAt])
@@ -179,6 +180,21 @@ model Assignment {
 
   @@unique([groupId, giverId])
   @@unique([groupId, receiverId])
+}
+
+/// The event-day show of who gives to whom. One per group, organizer driven.
+/// `step` 0 is the title card, 2i+1 shows the giver of pair i, 2i+2 reveals
+/// the receiver, 2n+1 is the finale. Pairs follow the draw's single loop
+/// starting from `startGiverId`. A reshuffle deletes the row.
+model Presentation {
+  groupId      String   @id
+  group        Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  startGiverId String
+  step         Int      @default(0)
+  /// The draw this presentation belongs to (Group.drawnAt when it started).
+  drawnAt      DateTime
+  startedAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model WishlistItem {

@@ -1,5 +1,6 @@
 import { lockGroup } from "@/features/draw/service";
 import { addInvitations, sendInvitationEmails } from "@/features/invitations/service";
+import { getGroupPresentation } from "@/features/presentation/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import { toWishlistItemDTO } from "@/features/wishlist/service";
 import { db } from "@/lib/db";
@@ -163,8 +164,9 @@ export async function getHome(userId: string): Promise<HomeDTO> {
 
 /**
  * Null when the group does not exist or the viewer is not a member. After the
- * draw this includes ONLY the viewer's own recipient; the assignment table is
- * never read any other way.
+ * draw this includes ONLY the viewer's own recipient. The only other reader of
+ * the assignment table is presentation mode (src/features/presentation), which
+ * opens on event day and reveals pairs one at a time.
  */
 export async function getGroupView(userId: string, groupId: string): Promise<GroupViewDTO | null> {
   if (typeof groupId !== "string" || groupId.length === 0 || groupId.length > 64) return null;
@@ -225,5 +227,6 @@ export async function getGroupView(userId: string, groupId: string): Promise<Gro
     revealSeen: me.revealSeenAt !== null,
     recipient: toPerson(recipient),
     recipientWishlist: wishlistItems.map(toWishlistItemDTO),
+    presentation: await getGroupPresentation(group.id, group.eventAt, group.drawnAt),
   };
 }

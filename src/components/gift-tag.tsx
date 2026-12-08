@@ -29,14 +29,28 @@ export function GiftTag({ children, className = "" }: { children?: ReactNode; cl
   );
 }
 
-/** "For" and a name, sized so up to 20 characters fit on one line of the tag. */
-export function NameOnTag({ name, className = "" }: { name: string; className?: string }) {
+/**
+ * "For" and a name, sized so up to 20 characters fit on one line of the tag.
+ * `max` caps the name's size (default 2.75rem, the phone reveal); raise it for
+ * a big screen. `forClassName` sizes the "For" label to match.
+ */
+export function NameOnTag({
+  name,
+  className = "",
+  max = "2.75rem",
+  forClassName = "text-footnote",
+}: {
+  name: string;
+  className?: string;
+  max?: string;
+  forClassName?: string;
+}) {
   return (
     <>
-      <span className="text-footnote font-semibold tracking-[0.18em] text-kraft-ink/80 uppercase">For</span>
+      <span className={`font-semibold tracking-[0.18em] text-kraft-ink/80 uppercase ${forClassName}`}>For</span>
       <span
         className={`max-w-full font-display leading-tight [overflow-wrap:anywhere] text-kraft-ink ${className}`}
-        style={{ fontSize: `clamp(1.125rem, ${(170 / Math.max(name.length, 4)).toFixed(1)}cqi, 2.75rem)` }}
+        style={{ fontSize: `clamp(1.125rem, ${(170 / Math.max(name.length, 4)).toFixed(1)}cqi, ${max})` }}
       >
         {name}
       </span>

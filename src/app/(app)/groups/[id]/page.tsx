@@ -12,6 +12,7 @@ import { GroupMeta } from "@/components/groups/group-meta";
 import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
 import { MemberList } from "@/components/groups/member-list";
 import { PendingInviteRow } from "@/components/groups/pending-invite-row";
+import { LiveNowCard, PresentButton } from "@/components/groups/present-entry";
 import { HIDE_RECIPIENT_COOKIE } from "@/components/groups/hide-recipient-cookie";
 import { HideableRecipient } from "@/components/groups/hideable-recipient";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
@@ -149,6 +150,12 @@ function Drawn({ group, now, recipientHidden }: { group: DrawnGroupDTO; now: num
       header={<Header group={group} now={now} eyebrow={`Names drawn ${formatShortDate(group.drawnAt)}`} />}
     >
       <div className="flex flex-col gap-8">
+        {!group.isOwner && group.presentation.live ? (
+          <LiveNowCard
+            groupId={group.id}
+            organizer={group.members.find((m) => m.isOwner)?.username ?? "The organizer"}
+          />
+        ) : null}
         <HideableRecipient
           recipient={group.recipient}
           initialHidden={recipientHidden}
@@ -167,6 +174,7 @@ function Drawn({ group, now, recipientHidden }: { group: DrawnGroupDTO; now: num
           }
         />
         <MemberList members={group.members} title="In this group" showJoined={false} />
+        {group.isOwner ? <PresentButton groupId={group.id} presentation={group.presentation} /> : null}
         {group.isOwner ? <ReshuffleButton groupId={group.id} /> : null}
       </div>
     </DrawnGroup>

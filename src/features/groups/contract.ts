@@ -1,3 +1,4 @@
+import type { GroupPresentationDTO } from "@/features/presentation/contract";
 import type { IsoDateTime, PersonDTO, Pesos } from "@/features/shared/types";
 import type { WishlistItemDTO } from "@/features/wishlist/contract";
 
@@ -96,6 +97,8 @@ export type DrawnGroupDTO = GroupBase & {
   recipient: PersonDTO;
   /** In the recipient's own preferred order. */
   recipientWishlist: WishlistItemDTO[];
+  /** Event-day presentation mode: big-screen button for the organizer, "Live now" card for members. */
+  presentation: GroupPresentationDTO;
 };
 
 export type GroupViewDTO = GatheringGroupDTO | DrawnGroupDTO;

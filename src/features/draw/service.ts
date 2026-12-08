@@ -85,8 +85,8 @@ export function reshuffleSecretSantas(memberIds: string[], previous: Pair[]): Pa
 
 const groupIdSchema = z.object({ groupId: z.string().min(1).max(64) });
 
-/** Locks the group and checks the caller organizes it. */
-async function lockOwnGroup(tx: Tx, groupId: string, userId: string, action: string) {
+/** Locks the group and checks the caller organizes it (refuses NOT_FOUND for non-members, FORBIDDEN for members). */
+export async function lockOwnGroup(tx: Tx, groupId: string, userId: string, action: string) {
   const group = await lockGroup(tx, groupId);
   const membership = group && (await tx.membership.findUnique({ where: { groupId_userId: { groupId, userId } } }));
   if (!group || !membership) return refuse("NOT_FOUND", "That group does not exist.");
@@ -159,6 +159,8 @@ export async function reshuffleNames(userId: string, input: unknown): Promise<Ac
     await tx.membership.updateMany({ where: { groupId }, data: { revealSeenAt: null } });
     // The old "names are drawn" emails are stale; everyone hears about the new draw.
     await tx.emailLog.deleteMany({ where: { groupId, type: "NAMES_DRAWN" } });
+    // A presentation walks the old loop; the organizer starts a fresh one for the new draw.
+    await tx.presentation.deleteMany({ where: { groupId } });
   });
   if (result.ok) await emailAfterDraw(groupId, { reshuffled: true });
   return result;

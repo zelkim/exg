@@ -59,7 +59,7 @@ The S3 bucket is created on first use by the app, so there is no init step.
 ## Core behaviour
 
 - **Event-based draw**: `maybeDraw(groupId)` runs inside the same transaction as every event that can clear the last pending invite (accept, decline, revoke). It locks the group row, checks `GATHERING`, zero `PENDING`, 3+ members, then assigns with Sattolo's algorithm using `crypto.randomInt` (one cycle, so nobody draws themselves), sets `DRAWN`, and queues "come see who you got" emails after commit. The lock makes a double draw impossible.
-- **Privacy**: a giver can read only their own receiver. No endpoint returns the full assignment list, and nobody can see who drew them. A wishlist is visible to its owner and to the person who drew them.
+- **Privacy**: a giver can read only their own receiver. No endpoint returns the full assignment list, and nobody can see who drew them. On and after the event day, the organizer can run presentation mode, which reveals pairs one at a time to the group's members. A wishlist is visible to its owner and to the person who drew them.
 - **Invites**: the emailed token is the capability; whoever signs in and opens it joins, even if their sign-in email differs. Creating invites on a `DRAWN` group is rejected.
 - **Wishlist images**: the product thumbnail is copied into S3 when an item is added, so wishlists don't break when Google's thumbnail URLs expire.
 - **Reminders**: an hourly in-process check (`instrumentation.ts`) emails members 3 days before `eventDate`; `EmailLog` keeps it idempotent. The date has no other effect.
