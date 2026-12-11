@@ -27,6 +27,7 @@ export function CreateGroupForm({ myEmail }: { myEmail: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
+  const [limitHit, setLimitHit] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   // Move focus to the first field that needs fixing.
@@ -78,8 +79,15 @@ export function CreateGroupForm({ myEmail }: { myEmail: string }) {
         exclude={[myEmail.toLowerCase()]}
         error={fieldErrors.inviteEmails}
         onDraftChange={setDraft}
-        hint="Type or paste email addresses. You can invite more later."
+        onLimit={() => setLimitHit(true)}
+        hint="Type or paste email addresses. You can invite more later, or share a link."
       />
+      {limitHit || emails.length >= MAX_INVITES_PER_REQUEST ? (
+        <InlineMessage tone="note">
+          <span className="font-semibold">Inviting a crowd?</span> Create the group with a few people, then share its
+          link from the group page. Anyone with the link can join, no email needed.
+        </InlineMessage>
+      ) : null}
 
       <div className="flex gap-3 rounded-card bg-accent-tint p-4 text-subhead text-ink">
         <Icon name="gift" className="mt-0.5 size-5 shrink-0 text-accent" />

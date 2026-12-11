@@ -29,6 +29,7 @@ export function EmailChips({
   error,
   hint,
   onDraftChange,
+  onLimit,
 }: {
   label: string;
   emails: string[];
@@ -40,6 +41,8 @@ export function EmailChips({
   hint?: string;
   /** Text still in the field that hasn't become a chip, so a form can refuse to drop it. */
   onDraftChange?: (draft: string) => void;
+  /** Called with how many valid addresses were left out because `max` was reached. */
+  onLimit?: (leftOut: number) => void;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,9 +54,11 @@ export function EmailChips({
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
+  /** Adds the valid addresses up to `max`; returns the entries that aren't addresses. */
   function add(candidates: string[]): string[] {
     const next = [...emails];
     const rejected: string[] = [];
+    const leftOut = new Set<string>();
     let added = 0;
     for (const raw of candidates) {
       const email = raw.toLowerCase();
@@ -63,8 +68,8 @@ export function EmailChips({
       }
       if (exclude.includes(email) || next.includes(email)) continue;
       if (next.length >= max) {
-        setProblem(`You can invite up to ${max} people at a time.`);
-        break;
+        leftOut.add(email);
+        continue;
       }
       next.push(email);
       added += 1;
@@ -73,6 +78,12 @@ export function EmailChips({
       onChange(next);
       setAnnouncement(added === 1 ? `Added ${next[next.length - 1]}` : `Added ${added} people`);
     }
+    if (leftOut.size > 0) onLimit?.(leftOut.size);
+    setProblem(
+      leftOut.size > 0
+        ? `You can invite up to ${max} people at a time, so ${leftOut.size} ${leftOut.size === 1 ? "was" : "were"} left out.`
+        : null,
+    );
     return rejected;
   }
 
@@ -81,11 +92,7 @@ export function EmailChips({
     if (parts.length === 0) return true;
     const rejected = add(parts);
     setDraft(rejected.join(" "));
-    setProblem(
-      rejected.length
-        ? `“${rejected[0]}” doesn’t look like an email address. Check it and press Enter.`
-        : null,
-    );
+    if (rejected.length) setProblem(`“${rejected[0]}” doesn’t look like an email address. Check it and press Enter.`);
     return rejected.length === 0;
   }
 
@@ -126,7 +133,7 @@ export function EmailChips({
     event.preventDefault();
     const rejected = add(parts);
     setDraft(rejected.join(" "));
-    setProblem(rejected.length ? `${rejected.length} entries didn’t look like email addresses. Fix or delete them.` : null);
+    if (rejected.length) setProblem(`${rejected.length} entries didn’t look like email addresses. Fix or delete them.`);
   }
 
   function remove(email: string) {

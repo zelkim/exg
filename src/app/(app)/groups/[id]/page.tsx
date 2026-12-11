@@ -10,6 +10,7 @@ import { EditGroupButton } from "@/components/groups/edit-group-sheet";
 import { GroupIcon } from "@/components/groups/group-icon";
 import { GroupMeta } from "@/components/groups/group-meta";
 import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
+import { JoinLinkCard } from "@/components/groups/join-link-card";
 import { MemberList } from "@/components/groups/member-list";
 import { PendingInviteRow } from "@/components/groups/pending-invite-row";
 import { LiveNowCard, PresentButton } from "@/components/groups/present-entry";
@@ -129,9 +130,14 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
         </ListSection>
       ) : null}
 
-      <MemberList members={group.members} />
+      <MemberList members={group.members} removeFrom={group.isOwner ? group.id : undefined} />
 
-      {group.isOwner ? <InviteMoreButton groupId={group.id} myEmail={myEmail} /> : null}
+      {group.isOwner ? (
+        <>
+          <JoinLinkCard groupId={group.id} groupName={group.name} joinLink={group.joinLink} />
+          <InviteMoreButton groupId={group.id} groupName={group.name} myEmail={myEmail} joinLink={group.joinLink} />
+        </>
+      ) : null}
     </div>
   );
 }

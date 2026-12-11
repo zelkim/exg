@@ -104,6 +104,13 @@ enum InvitationStatus {
   REVOKED
 }
 
+/// How someone became a member. Null for members from before this was recorded.
+enum JoinMethod {
+  OWNER
+  EMAIL
+  LINK
+}
+
 enum WishlistSource {
   SHOPPING
   MANUAL
@@ -121,6 +128,9 @@ model Group {
   icon      String?
   status    GroupStatus @default(GATHERING)
   drawnAt   DateTime?
+  /// Secret in the group's share link (/join/<token>). Null until the organizer
+  /// first asks for the link; replaced when they reset it.
+  joinToken String?     @unique
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
@@ -142,6 +152,7 @@ model Membership {
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   role         MemberRole @default(MEMBER)
   revealSeenAt DateTime?
+  joinedVia    JoinMethod?
   joinedAt     DateTime   @default(now())
 
   @@unique([groupId, userId])

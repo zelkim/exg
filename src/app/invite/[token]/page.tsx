@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Illustration } from "@/components/illustration";
-import { formatEventDate, formatPesos, people } from "@/components/format";
-import { GroupIcon } from "@/components/groups/group-icon";
+import { InviteOutcome as Outcome, InviteShell as Shell, JoinableGroupHeader } from "@/components/groups/invite-shell";
 import { InviteResponse } from "@/components/groups/invite-response";
-import { AvatarStack } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
 import { getCurrentUser } from "@/features/auth/queries";
 import type { CurrentUserDTO } from "@/features/auth/contract";
@@ -31,22 +29,9 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
     );
   }
 
-  const { group } = invite;
-  const facts = [
-    people(group.memberCount),
-    group.eventAt ? formatEventDate(group.eventAt) : null,
-    group.budget != null ? `${formatPesos(group.budget)} budget` : null,
-  ].filter(Boolean);
-
   return (
     <Shell>
-      <GroupIcon icon={group.icon} className="size-32" />
-      <div className="flex flex-col items-center gap-2">
-        <p className="text-subhead text-ink-2">{invite.invitedBy.username} invited you to</p>
-        <h1 className="font-display text-display break-words text-ink">{group.name}</h1>
-        <AvatarStack people={group.memberPreview} />
-        <p className="text-subhead text-ink-2">{facts.join(" · ")}</p>
-      </div>
+      <JoinableGroupHeader group={invite.group} invitedBy={invite.invitedBy.username} />
       <div className="w-full pt-4">
         <InviteState invite={invite} user={user} />
       </div>
@@ -126,27 +111,4 @@ function InviteState({ invite, user }: { invite: InvitationViewDTO; user: Curren
     );
   }
   return <InviteResponse token={invite.token} groupName={group.name} />;
-}
-
-function Outcome({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <h2 className="text-headline text-ink">{title}</h2>
-      <p className="max-w-[34ch] text-subhead text-ink-2">{body}</p>
-      <div className="mt-3 flex w-full flex-col gap-2">
-        {children}
-        <ButtonLink href="/" size="lg" variant={children ? "plain" : "secondary"}>
-          Go to your groups
-        </ButtonLink>
-      </div>
-    </div>
-  );
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 pt-[calc(var(--safe-top)+40px)] pb-[calc(var(--safe-bottom)+40px)] text-center">
-      {children}
-    </main>
-  );
 }

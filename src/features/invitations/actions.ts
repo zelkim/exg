@@ -2,7 +2,7 @@
 
 import type { ActionResult } from "@/features/shared/result";
 import { runAction } from "@/lib/session";
-import type { AcceptResultDTO, InviteResultDTO, ReadyOutcomeDTO } from "./contract";
+import type { AcceptResultDTO, InviteResultDTO, JoinLinkDTO, JoinResultDTO, ReadyOutcomeDTO } from "./contract";
 import * as service from "./service";
 
 /** Organizer only, while GATHERING. Returns GROUP_LOCKED after the draw. */
@@ -28,4 +28,24 @@ export async function acceptInvitation(input: { token: string }): Promise<Action
 /** Signed-in invitee (onboarded). May leave the group ready to draw for the remaining members. */
 export async function declineInvitation(input: { token: string }): Promise<ActionResult<ReadyOutcomeDTO>> {
   return runAction("onboarded", (userId) => service.declineInvitation(userId, input));
+}
+
+/** Organizer only, while GATHERING. The group's share link, created the first time. */
+export async function getJoinLink(input: { groupId: string }): Promise<ActionResult<JoinLinkDTO>> {
+  return runAction("onboarded", (userId) => service.getJoinLink(userId, input));
+}
+
+/** Organizer only, while GATHERING. Replaces the share link; the old one stops working. */
+export async function resetJoinLink(input: { groupId: string }): Promise<ActionResult<JoinLinkDTO>> {
+  return runAction("onboarded", (userId) => service.resetJoinLink(userId, input));
+}
+
+/** Signed-in (onboarded). Joins the group a share link belongs to. */
+export async function joinByLink(input: { token: string }): Promise<ActionResult<JoinResultDTO>> {
+  return runAction("onboarded", (userId) => service.joinByLink(userId, input));
+}
+
+/** Organizer only, while GATHERING. Takes a member (never the organizer) out of the group. */
+export async function removeMember(input: { groupId: string; memberId: string }): Promise<ActionResult<ReadyOutcomeDTO>> {
+  return runAction("onboarded", (userId) => service.removeMember(userId, input));
 }

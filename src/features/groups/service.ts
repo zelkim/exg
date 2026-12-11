@@ -1,5 +1,5 @@
 import { lockGroup } from "@/features/draw/service";
-import { addInvitations, sendInvitationEmails } from "@/features/invitations/service";
+import { addInvitations, joinLinkUrl, sendInvitationEmails } from "@/features/invitations/service";
 import { lastWishlistNudgeAt } from "@/features/notifications/service";
 import { getGroupPresentation } from "@/features/presentation/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
@@ -44,7 +44,7 @@ export async function createGroup(userId: string, input: CreateGroupInput): Prom
         eventAt: eventAt ?? null,
         budget: budget ?? null,
         ownerId: userId,
-        memberships: { create: { userId, role: "OWNER" } },
+        memberships: { create: { userId, role: "OWNER", joinedVia: "OWNER" } },
       },
     });
     const invites = await addInvitations(tx, {
@@ -212,6 +212,7 @@ export async function getGroupView(userId: string, groupId: string): Promise<Gro
         return { id: p.id, email: p.email, person: account ? toPerson(account) : null, lastSentAt: p.lastSentAt.toISOString() };
       }),
       myWishlistCount,
+      joinLink: group.ownerId === userId && group.joinToken ? joinLinkUrl(group.joinToken) : null,
     };
   }
 

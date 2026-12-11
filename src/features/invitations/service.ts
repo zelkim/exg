@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { invitationEmail } from "@/emails";
-import { isReadyToDraw, lockGroup } from "@/features/draw/service";
-import { emailSchema } from "@/features/groups/schema";
+import { isReadyToDraw, lockGroup, lockOwnGroup } from "@/features/draw/service";
+import { emailSchema, groupRefSchema } from "@/features/groups/schema";
 import { sendGroupReadyEmails } from "@/features/notifications/service";
 import { fail, ok, okVoid, type ActionResult } from "@/features/shared/result";
 import { groupIconEntry } from "@/illustrations/groups/manifest";
@@ -12,14 +12,24 @@ import { env } from "@/lib/env";
 import { personSelect, toPerson } from "@/lib/people";
 import { inTransaction, refuse } from "@/lib/transaction";
 import { validationFailure } from "@/lib/validation";
-import type { AcceptResultDTO, InvitationViewDTO, InviteResultDTO, ReadyOutcomeDTO } from "./contract";
-import { invitationIdSchema, inviteSchema, tokenSchema } from "./schema";
+import type {
+  AcceptResultDTO,
+  InvitationViewDTO,
+  InviteResultDTO,
+  JoinableGroupDTO,
+  JoinLinkDTO,
+  JoinLinkViewDTO,
+  JoinResultDTO,
+  ReadyOutcomeDTO,
+} from "./contract";
+import { invitationIdSchema, inviteSchema, removeMemberSchema, tokenSchema } from "./schema";
 
 /** Minimum gap between two sends of the same invitation. */
 export const RESEND_INTERVAL_MS = 60_000;
 
 export const newInviteToken = () => randomBytes(24).toString("base64url");
 export const inviteUrl = (token: string) => `${env.appUrl}/invite/${token}`;
+export const joinLinkUrl = (token: string) => `${env.appUrl}/join/${token}`;
 
 type Skipped = InviteResultDTO["skipped"][number];
 
@@ -208,7 +218,7 @@ export async function acceptInvitation(userId: string, input: unknown): Promise<
     if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names were already drawn in this group.");
 
     // The token is the capability: whoever presents it joins, whatever their sign-in email.
-    if (!membership) await tx.membership.create({ data: { groupId, userId, role: "MEMBER" } });
+    if (!membership) await tx.membership.create({ data: { groupId, userId, role: "MEMBER", joinedVia: "EMAIL" } });
     await tx.invitation.update({
       where: { id: invitation.id },
       data: { status: "ACCEPTED", userId, respondedAt: new Date() },
@@ -241,41 +251,169 @@ export async function declineInvitation(userId: string, input: unknown): Promise
   return result;
 }
 
+/** What someone deciding whether to join sees of the group. */
+const joinableGroupInclude = {
+  _count: { select: { memberships: true } },
+  memberships: { orderBy: { joinedAt: "asc" }, take: 5, include: { user: { select: personSelect } } },
+} as const;
+
+type JoinableGroupRow = {
+  id: string;
+  name: string;
+  icon: string | null;
+  status: "GATHERING" | "DRAWN";
+  eventAt: Date | null;
+  budget: number | null;
+  _count: { memberships: number };
+  memberships: { user: Parameters<typeof toPerson>[0] }[];
+};
+
+function toJoinableGroup(group: JoinableGroupRow): JoinableGroupDTO {
+  return {
+    id: group.id,
+    name: group.name,
+    icon: groupIconEntry(group.icon).slug,
+    status: group.status,
+    eventAt: group.eventAt?.toISOString() ?? null,
+    budget: group.budget,
+    memberCount: group._count.memberships,
+    memberPreview: group.memberships.map((m) => toPerson(m.user)),
+  };
+}
+
+async function isMember(groupId: string, viewerId: string | null) {
+  if (!viewerId) return false;
+  return (await db.membership.count({ where: { groupId, userId: viewerId } })) > 0;
+}
+
 /** Works signed out (viewerId null). Null when the token is unknown. */
 export async function getInvitationByToken(token: string, viewerId: string | null): Promise<InvitationViewDTO | null> {
   if (typeof token !== "string" || token.length === 0 || token.length > 128) return null;
   const invitation = await db.invitation.findUnique({
     where: { token },
-    include: {
-      invitedBy: { select: personSelect },
-      group: {
-        include: {
-          _count: { select: { memberships: true } },
-          memberships: { orderBy: { joinedAt: "asc" }, take: 5, include: { user: { select: personSelect } } },
-        },
-      },
-    },
+    include: { invitedBy: { select: personSelect }, group: { include: joinableGroupInclude } },
   });
   if (!invitation) return null;
-  const { group } = invitation;
-  const viewerIsMember = viewerId
-    ? (await db.membership.count({ where: { groupId: group.id, userId: viewerId } })) > 0
-    : false;
   return {
     token: invitation.token,
     status: invitation.status,
     email: invitation.email,
     invitedBy: toPerson(invitation.invitedBy),
-    group: {
-      id: group.id,
-      name: group.name,
-      icon: groupIconEntry(group.icon).slug,
-      status: group.status,
-      eventAt: group.eventAt?.toISOString() ?? null,
-      budget: group.budget,
-      memberCount: group._count.memberships,
-      memberPreview: group.memberships.map((m) => toPerson(m.user)),
-    },
-    viewerIsMember,
+    group: toJoinableGroup(invitation.group),
+    viewerIsMember: await isMember(invitation.groupId, viewerId),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Share link: one link per group that anyone can use to join while it is
+// gathering. It sends no email, so big groups don't cost one email a person.
+// ---------------------------------------------------------------------------
+
+/** Organizer only, while GATHERING. Creates the link the first time it is asked for. */
+export async function getJoinLink(userId: string, input: unknown): Promise<ActionResult<JoinLinkDTO>> {
+  const parsed = groupRefSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  const { groupId } = parsed.data;
+  return inTransaction(async (tx) => {
+    const group = await lockOwnGroup(tx, groupId, userId, "share the group link");
+    if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names are already drawn, so the group is closed.");
+    const row = await tx.group.findUniqueOrThrow({ where: { id: groupId }, select: { joinToken: true } });
+    const token =
+      row.joinToken ?? (await tx.group.update({ where: { id: groupId }, data: { joinToken: newInviteToken() } })).joinToken!;
+    return { url: joinLinkUrl(token) };
+  });
+}
+
+/** Organizer only, while GATHERING. The old link stops working; people who joined with it stay. */
+export async function resetJoinLink(userId: string, input: unknown): Promise<ActionResult<JoinLinkDTO>> {
+  const parsed = groupRefSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  const { groupId } = parsed.data;
+  return inTransaction(async (tx) => {
+    const group = await lockOwnGroup(tx, groupId, userId, "reset the group link");
+    if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names are already drawn, so the group is closed.");
+    const { joinToken } = await tx.group.update({ where: { id: groupId }, data: { joinToken: newInviteToken() } });
+    return { url: joinLinkUrl(joinToken!) };
+  });
+}
+
+/** Works signed out (viewerId null). Null when the link is unknown or was reset. */
+export async function getJoinLinkView(token: string, viewerId: string | null): Promise<JoinLinkViewDTO | null> {
+  if (typeof token !== "string" || token.length === 0 || token.length > 128) return null;
+  const group = await db.group.findUnique({
+    where: { joinToken: token },
+    include: { ...joinableGroupInclude, owner: { select: personSelect } },
+  });
+  if (!group) return null;
+  return {
+    token,
+    invitedBy: toPerson(group.owner),
+    group: toJoinableGroup(group),
+    viewerIsMember: await isMember(group.id, viewerId),
+  };
+}
+
+/**
+ * Signed-in, onboarded. Joins the group the link belongs to. Joining twice is
+ * fine. If the user also has a pending email invite to the group it counts as
+ * accepted, so it stops holding up the draw. Sends no email itself: the
+ * "ready to draw" emails go out only when this join is what made the group ready.
+ */
+export async function joinByLink(userId: string, input: unknown): Promise<ActionResult<JoinResultDTO>> {
+  const parsed = tokenSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  const found = await db.group.findUnique({ where: { joinToken: parsed.data.token }, select: { id: true } });
+  if (!found) return fail("NOT_FOUND", "This link was reset or doesn’t work. Ask the organizer for the new one.");
+  const groupId = found.id;
+
+  const result = await inTransaction(async (tx) => {
+    const group = await lockGroup(tx, groupId);
+    // Re-read under the lock: the organizer may have reset the link meanwhile.
+    const current = group && (await tx.group.findUnique({ where: { id: groupId }, select: { joinToken: true } }));
+    if (!group || current?.joinToken !== parsed.data.token) {
+      return refuse("NOT_FOUND", "This link was reset or doesn’t work. Ask the organizer for the new one.");
+    }
+    const membership = await tx.membership.findUnique({ where: { groupId_userId: { groupId, userId } } });
+    if (membership) return { ready: false };
+    if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names were already drawn in this group.");
+
+    const wasReady = await isReadyToDraw(tx, groupId);
+    await tx.membership.create({ data: { groupId, userId, role: "MEMBER", joinedVia: "LINK" } });
+    const { email } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
+    await tx.invitation.updateMany({
+      where: { groupId, status: "PENDING", email: email.toLowerCase() },
+      data: { status: "ACCEPTED", userId, respondedAt: new Date() },
+    });
+    // Only the join that tips the group into ready is news; later joiners would each re-trigger it.
+    return { ready: !wasReady && (await isReadyToDraw(tx, groupId)) };
+  });
+  if (!result.ok) return result;
+  await notifyIfReady(groupId, result.data.ready);
+  return ok({ groupId });
+}
+
+/**
+ * Organizer only, while GATHERING. Takes someone out of the group (never the
+ * organizer). Their accepted email invite is revoked so it can't bring them
+ * back; if they have the share link, the organizer should reset it.
+ */
+export async function removeMember(userId: string, input: unknown): Promise<ActionResult<ReadyOutcomeDTO>> {
+  const parsed = removeMemberSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  const { groupId, memberId } = parsed.data;
+
+  const result = await inTransaction(async (tx) => {
+    const group = await lockOwnGroup(tx, groupId, userId, "remove people");
+    if (group.status !== "GATHERING") return refuse("GROUP_LOCKED", "Names are already drawn, so the group is closed.");
+    if (memberId === group.ownerId) return refuse("CONFLICT", "The organizer can’t be removed from their own group.");
+    const removed = await tx.membership.deleteMany({ where: { groupId, userId: memberId } });
+    if (removed.count === 0) return refuse("NOT_FOUND", "That person isn’t in this group.");
+    await tx.invitation.updateMany({
+      where: { groupId, userId: memberId, status: "ACCEPTED" },
+      data: { status: "REVOKED", respondedAt: new Date() },
+    });
+    return { ready: await isReadyToDraw(tx, groupId) };
+  });
+  if (result.ok) await notifyIfReady(groupId, result.data.ready);
+  return result;
 }

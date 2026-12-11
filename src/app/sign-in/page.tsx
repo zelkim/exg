@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   const [user, options] = await Promise.all([getCurrentUser(), getAuthOptions()]);
   if (user) redirect(user.onboarded ? returnTo : `/onboarding?returnTo=${encodeURIComponent(returnTo)}`);
 
-  const joining = returnTo.startsWith("/invite/");
+  const joining = returnTo.startsWith("/invite/") || returnTo.startsWith("/join/");
 
   return (
     <main className="flex flex-1 flex-col pb-[calc(var(--safe-bottom)+88px)]">
@@ -38,7 +38,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
           <h1 className="font-display text-display text-ink">{joining ? "Sign in to join" : "Monitoa"}</h1>
           <p className="max-w-[34ch] text-body text-balance text-ink-2">
             {joining
-              ? "Sign in to accept your invite. You’ll set up a username next if you’re new."
+              ? "Sign in to join the group. You’ll set up a username next if you’re new."
               : "The office exchange gift, minus the pen and paper. Make a wishlist, with ideas from Shopee and Lazada too."}
           </p>
           <MadeBy />

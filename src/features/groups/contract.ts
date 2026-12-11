@@ -11,8 +11,8 @@ export const GROUP_NAME_MAX = 60;
 /** Everyone invited has answered and there are enough people: the organizer can draw names. */
 export const readyToDraw = (memberCount: number, pendingCount: number) =>
   pendingCount === 0 && memberCount >= MIN_MEMBERS;
-/** Maximum invitees accepted in one request. */
-export const MAX_INVITES_PER_REQUEST = 30;
+/** Maximum invitees accepted in one request. Bigger groups are pointed to the share link. */
+export const MAX_INVITES_PER_REQUEST = 15;
 
 export type GroupMemberDTO = PersonDTO & { isOwner: boolean; isYou: boolean };
 
@@ -83,6 +83,8 @@ export type GatheringGroupDTO = GroupBase & {
   pending: PendingInviteDTO[];
   /** How many items are on your own wishlist (to prompt setting it up). */
   myWishlistCount: number;
+  /** The share link, for the organizer only. Null until they first ask for it. */
+  joinLink: string | null;
 };
 
 /**

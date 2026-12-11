@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EmailChips } from "@/components/groups/email-chips";
+import { useJoinLink } from "@/components/groups/use-join-link";
 import { Button } from "@/components/ui/button";
 import { InlineMessage } from "@/components/ui/message";
 import { Sheet } from "@/components/ui/sheet";
@@ -17,8 +18,20 @@ const reasons: Record<InviteResultDTO["skipped"][number]["reason"], string> = {
   SELF: "is your own address",
 };
 
-export function InviteMoreButton({ groupId, myEmail }: { groupId: string; myEmail: string }) {
+export function InviteMoreButton({
+  groupId,
+  groupName,
+  myEmail,
+  joinLink,
+}: {
+  groupId: string;
+  groupName: string;
+  myEmail: string;
+  joinLink: string | null;
+}) {
   const router = useRouter();
+  const link = useJoinLink(groupId, groupName, joinLink);
+  const [limitHit, setLimitHit] = useState(false);
   const [open, setOpen] = useState(false);
   const [emails, setEmails] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -28,6 +41,7 @@ export function InviteMoreButton({ groupId, myEmail }: { groupId: string; myEmai
   function close() {
     setOpen(false);
     setEmails([]);
+    setLimitHit(false);
     setError(null);
     setResult(null);
   }
@@ -76,7 +90,23 @@ export function InviteMoreButton({ groupId, myEmail }: { groupId: string; myEmai
             max={MAX_INVITES_PER_REQUEST}
             exclude={[myEmail.toLowerCase()]}
             hint="Each person gets an email with a link to join."
+            onLimit={() => setLimitHit(true)}
           />
+          {limitHit || emails.length >= MAX_INVITES_PER_REQUEST ? (
+            <div role="status" className="flex flex-col gap-3 rounded-control bg-accent-tint px-4 py-3">
+              <p className="text-subhead text-ink">
+                <span className="font-semibold">Inviting a crowd?</span> Share one link instead. Anyone with it can
+                join, and nobody has to wait for an email.
+              </p>
+              <Button variant="secondary" icon="link" onClick={link.copy} disabled={link.busy} className="bg-surface">
+                Copy group link
+              </Button>
+              {link.status || link.error ? (
+                <p className={`text-footnote ${link.error ? "text-danger" : "text-ink-2"}`}>{link.error ?? link.status}</p>
+              ) : null}
+              {link.error && link.url ? <p className="truncate text-footnote text-ink-2 select-all">{link.url}</p> : null}
+            </div>
+          ) : null}
           {result ? (
             <InlineMessage tone="note">
               {result.invited.length > 0 ? `Sent ${result.invited.length}. ` : ""}
