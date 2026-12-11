@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/icon";
 import { useJoinLink } from "@/components/groups/use-join-link";
 import { Button } from "@/components/ui/button";
 import { ConfirmSheet } from "@/components/ui/sheet";
 
 /** The organizer's share link: one link anyone can use to join, with no email per person. */
-export function JoinLinkCard({ groupId, groupName, joinLink }: { groupId: string; groupName: string; joinLink: string | null }) {
+export function JoinLinkPanel({ groupId, groupName, joinLink }: { groupId: string; groupName: string; joinLink: string | null }) {
   const link = useJoinLink(groupId, groupName, joinLink);
   const [confirming, setConfirming] = useState(false);
 
@@ -17,18 +16,11 @@ export function JoinLinkCard({ groupId, groupName, joinLink }: { groupId: string
   }
 
   return (
-    <section aria-labelledby="join-link-heading" className="flex flex-col gap-3 rounded-card bg-surface p-4 ring-1 ring-separator">
-      <div className="flex gap-3">
-        <Icon name="link" className="mt-0.5 size-6 shrink-0 text-accent" />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id="join-link-heading" className="text-headline text-ink">
-            Invite with a link
-          </h2>
-          <p className="text-subhead text-ink-2">
-            Anyone with the link can join until you draw names. Best for big groups: post it once in your group chat.
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3">
+      <p className="text-subhead text-ink-2">
+        Post one link in your group chat. Anyone with it can join until you draw names, and nobody has to wait for an
+        email.
+      </p>
       {link.url ? (
         <p className="truncate rounded-control bg-fill px-3 py-2 text-footnote text-ink-2 select-all">{link.url}</p>
       ) : null}
@@ -51,7 +43,7 @@ export function JoinLinkCard({ groupId, groupName, joinLink }: { groupId: string
         </p>
       ) : null}
       {link.url ? (
-        <Button variant="plain" onClick={() => setConfirming(true)} className="self-start -ml-4">
+        <Button variant="plain" onClick={() => setConfirming(true)} className="-ml-4 self-start">
           Reset link
         </Button>
       ) : null}
@@ -66,6 +58,6 @@ export function JoinLinkCard({ groupId, groupName, joinLink }: { groupId: string
         pending={link.busy}
         error={link.error}
       />
-    </section>
+    </div>
   );
 }

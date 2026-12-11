@@ -9,8 +9,7 @@ import { DrawnGroup } from "@/components/groups/drawn-group";
 import { EditGroupButton } from "@/components/groups/edit-group-sheet";
 import { GroupIcon } from "@/components/groups/group-icon";
 import { GroupMeta } from "@/components/groups/group-meta";
-import { InviteMoreButton } from "@/components/groups/invite-more-sheet";
-import { JoinLinkCard } from "@/components/groups/join-link-card";
+import { InvitePeople } from "@/components/groups/invite-people";
 import { MemberList } from "@/components/groups/member-list";
 import { PendingInviteRow } from "@/components/groups/pending-invite-row";
 import { LiveNowCard, PresentButton } from "@/components/groups/present-entry";
@@ -72,6 +71,10 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
   const ready = readyToDraw(group.members.length, waiting);
   const organizer = group.members.find((m) => m.isOwner)?.username ?? "The organizer";
   const drawnBy = group.isOwner ? "You draw names" : `${organizer} draws names`;
+  // Up top while the organizer still needs people; below the list once everyone's in.
+  const invitePeople = group.isOwner ? (
+    <InvitePeople groupId={group.id} groupName={group.name} myEmail={myEmail} joinLink={group.joinLink} />
+  ) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -98,6 +101,8 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
         </p>
         {ready && group.isOwner ? <DrawNamesButton groupId={group.id} /> : null}
       </section>
+
+      {!ready ? invitePeople : null}
 
       {group.myWishlistCount === 0 ? (
         <section className="flex flex-col gap-3 rounded-card bg-accent-tint p-4">
@@ -132,12 +137,7 @@ function Gathering({ group, now, myEmail }: { group: GatheringGroupDTO; now: num
 
       <MemberList members={group.members} removeFrom={group.isOwner ? group.id : undefined} />
 
-      {group.isOwner ? (
-        <>
-          <JoinLinkCard groupId={group.id} groupName={group.name} joinLink={group.joinLink} />
-          <InviteMoreButton groupId={group.id} groupName={group.name} myEmail={myEmail} joinLink={group.joinLink} />
-        </>
-      ) : null}
+      {group.isOwner && ready ? invitePeople : null}
     </div>
   );
 }

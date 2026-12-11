@@ -12,7 +12,7 @@ export const GROUP_NAME_MAX = 60;
 export const readyToDraw = (memberCount: number, pendingCount: number) =>
   pendingCount === 0 && memberCount >= MIN_MEMBERS;
 /** Maximum invitees accepted in one request. Bigger groups are pointed to the share link. */
-export const MAX_INVITES_PER_REQUEST = 15;
+export const MAX_INVITES_PER_REQUEST = 10;
 
 export type GroupMemberDTO = PersonDTO & { isOwner: boolean; isYou: boolean };
 

@@ -124,14 +124,14 @@ describe("removeMember", () => {
 });
 
 describe("invite cap", () => {
-  it("accepts 15 emails in one request and refuses 16", async () => {
+  it("accepts 10 emails in one request and refuses 11", async () => {
     const emails = (n: number) => Array.from({ length: n }, (_, i) => `p${i}@example.com`);
-    expect(inviteSchema.safeParse({ groupId: "g", emails: emails(15) }).success).toBe(true);
-    const tooMany = inviteSchema.safeParse({ groupId: "g", emails: emails(16) });
+    expect(inviteSchema.safeParse({ groupId: "g", emails: emails(10) }).success).toBe(true);
+    const tooMany = inviteSchema.safeParse({ groupId: "g", emails: emails(11) });
     expect(tooMany.success).toBe(false);
-    expect(tooMany.error?.issues[0].message).toBe("Invite up to 15 people at a time.");
+    expect(tooMany.error?.issues[0].message).toBe("Invite up to 10 people at a time.");
 
     const { owner, groupId } = await setup();
-    expect(await inviteToGroup(owner.id, { groupId, emails: emails(16) })).toMatchObject({ ok: false, error: { code: "VALIDATION" } });
+    expect(await inviteToGroup(owner.id, { groupId, emails: emails(11) })).toMatchObject({ ok: false, error: { code: "VALIDATION" } });
   });
 });
